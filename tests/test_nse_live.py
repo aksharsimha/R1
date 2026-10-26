@@ -11,15 +11,31 @@ These tests use mocks and never hit the network.
 
 import os
 import sys
+import tempfile
 import time
 import unittest
-from datetime import date
+from datetime import date, datetime
 from unittest import mock
+
+import pandas as pd
 
 # Make the project root importable when run directly
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 import nse_live
+
+
+def _use_temp_price_store(test: unittest.TestCase):
+    """Point nse_live's disk cache at a throwaway file for this test, so test
+    prices never land in the real price_cache.json the app reads."""
+    fd, path = tempfile.mkstemp(suffix=".json")
+    os.close(fd)
+    os.remove(path)
+    patcher = mock.patch.object(nse_live, "_persistent_store",
+                                nse_live._PersistentPriceStore(path=path))
+    patcher.start()
+    test.addCleanup(patcher.stop)
+    test.addCleanup(lambda: [os.remove(p) for p in (path, path + ".tmp") if os.path.exists(p)])
 
 
 class TestYahooToNSE(unittest.TestCase):
@@ -119,6 +135,7 @@ class TestGetLivePriceFallbackChain(unittest.TestCase):
             patcher.start()
             self.addCleanup(patcher.stop)
         nse_live._price_cache.clear()
+        _use_temp_price_store(self)
 
     def test_nse_success(self):
         with mock.patch.object(nse_live, "get_nse_live_price", return_value=100.0):
@@ -163,6 +180,7 @@ class TestFyersTier(unittest.TestCase):
     def setUp(self):
         nse_live._price_cache.clear()
         self.addCleanup(nse_live._price_cache.clear)
+        _use_temp_price_store(self)
 
     def test_used_first_when_market_open(self):
         with mock.patch.object(nse_live, "is_market_open", return_value=True), \
@@ -200,6 +218,69 @@ class TestFyersTier(unittest.TestCase):
             nse_live._price_cache.clear()
             price, src = nse_live.get_live_price("TATASTEEL.NS")
         self.assertEqual((price, src), (151.0, "nse_live"))
+
+
+class TestStaleYahooBars(unittest.TestCase):
+    """A daily close older than the latest session must never pass as today's."""
+
+    MON_EVENING = nse_live.IST.localize(datetime(2026, 10, 26, 16, 0))   # Monday, after close
+    MON_EARLY = nse_live.IST.localize(datetime(2026, 10, 26, 8, 0))      # Monday, before open
+    SAT = nse_live.IST.localize(datetime(2026, 10, 24, 12, 0))
+
+    @staticmethod
+    def _bars(*days_and_closes):
+        idx = pd.DatetimeIndex([nse_live.IST.localize(datetime.strptime(d, "%Y-%m-%d"))
+                                for d, _ in days_and_closes])
+        return pd.DataFrame({"Close": [c for _, c in days_and_closes]}, index=idx)
+
+    def _yf_history(self, df):
+        ticker = mock.Mock()
+        ticker.history.return_value = df
+        return mock.patch.object(nse_live.yf, "Ticker", return_value=ticker)
+
+    def test_session_date(self):
+        self.assertEqual(nse_live.latest_session_date(self.MON_EVENING), date(2026, 10, 26))
+        self.assertEqual(nse_live.latest_session_date(self.MON_EARLY), date(2026, 10, 23))
+        self.assertEqual(nse_live.latest_session_date(self.SAT), date(2026, 10, 23))
+
+    def test_session_date_skips_holiday(self):
+        # 20 Oct 2026 is Dussehra; the morning of the 21st looks back to the 19th
+        early_wed = nse_live.IST.localize(datetime(2026, 10, 21, 8, 0))
+        with mock.patch.object(nse_live, "is_nse_holiday",
+                               side_effect=lambda d: d == date(2026, 10, 20)):
+            self.assertEqual(nse_live.latest_session_date(early_wed), date(2026, 10, 19))
+
+    def test_stale_bar_rejected(self):
+        # NXST.NS on the evening of 26 Oct 2026: Yahoo's last bar was the 23rd
+        bars = self._bars(("2026-10-22", 159.07), ("2026-10-23", 157.66))
+        with self._yf_history(bars), \
+             mock.patch.object(nse_live, "latest_session_date", return_value=date(2026, 10, 26)):
+            self.assertIsNone(nse_live._yf_closing_price("NXST.NS"))
+
+    def test_current_bar_accepted(self):
+        bars = self._bars(("2026-10-23", 167.67), ("2026-10-26", 169.94))
+        with self._yf_history(bars), \
+             mock.patch.object(nse_live, "latest_session_date", return_value=date(2026, 10, 26)):
+            self.assertEqual(nse_live._yf_closing_price("TATASTEEL.NS"), 169.94)
+
+    def test_prev_close_is_day_before_session(self):
+        # Whether or not Yahoo has posted today's bar, prev close is the 23rd's
+        with mock.patch.object(nse_live, "latest_session_date", return_value=date(2026, 10, 26)):
+            with self._yf_history(self._bars(("2026-10-22", 159.07), ("2026-10-23", 157.66))):
+                self.assertEqual(nse_live._yf_prev_close("NXST.NS"), 157.66)
+            with self._yf_history(self._bars(("2026-10-23", 157.66), ("2026-10-26", 158.48))):
+                self.assertEqual(nse_live._yf_prev_close("NXST.NS"), 157.66)
+
+    def test_stale_close_falls_through_to_scrapers(self):
+        _use_temp_price_store(self)
+        nse_live._price_cache.clear()
+        self.addCleanup(nse_live._price_cache.clear)
+        with mock.patch.object(nse_live, "is_market_open", return_value=False), \
+             mock.patch.object(nse_live, "_fyers_quotes", return_value={}), \
+             mock.patch.object(nse_live, "_yf_closing_price", return_value=None), \
+             mock.patch.object(nse_live, "get_nse_live_price", return_value=158.43):
+            price, src = nse_live.get_live_price("NXST.NS")
+        self.assertEqual((price, src), (158.43, "nse_live"))
 
 
 if __name__ == "__main__":

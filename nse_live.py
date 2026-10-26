@@ -132,8 +132,8 @@ NSE_HOLIDAYS_FALLBACK = {
     "2026-08-15": "Independence Day",
     "2026-09-04": "Ganesh Chaturthi",
     "2026-10-02": "Mahatma Gandhi Jayanti",
-    "2026-10-21": "Dussehra",
-    "2026-11-09": "Diwali Laxmi Pujan",
+    "2026-10-20": "Dussehra",
+    "2026-11-08": "Diwali Laxmi Pujan",
     "2026-11-10": "Diwali Balipratipada",
     "2026-11-24": "Guru Nanak Jayanti",
     "2026-12-25": "Christmas",
@@ -488,6 +488,23 @@ def get_market_status() -> str:
         return "Market Closed (Pre-Market)"
 
 
+def latest_session_date(now: Optional[datetime] = None) -> date:
+    """The most recent trading day whose session has started (IST).
+
+    Today once the market has opened on a trading day; otherwise the previous
+    trading day. A daily close older than this is stale.
+    """
+    now = now or datetime.now(IST)
+    d = now.date()
+    opened = now.replace(hour=9, minute=15, second=0, microsecond=0)
+    if d.weekday() < 5 and not is_nse_holiday(d) and now >= opened:
+        return d
+    d -= timedelta(days=1)
+    while d.weekday() >= 5 or is_nse_holiday(d):
+        d -= timedelta(days=1)
+    return d
+
+
 # =====================================================================
 # Real-Time Price Fetchers (Google Finance & BSE)
 # =====================================================================
@@ -758,13 +775,38 @@ def _yf_closing_price(ticker: str) -> Optional[float]:
     # Apply ticker override if available (e.g. BSE tickers with stale post-market ticks)
     lookup = YF_TICKER_OVERRIDES.get(ticker, ticker)
     try:
-        hist = yf.Ticker(lookup).history(period="2d", interval="1d")
+        hist = yf.Ticker(lookup).history(period="5d", interval="1d")
         if hist.empty:
             return None
-        # Use today's close if available, else latest available
+        # Yahoo sometimes posts a thin symbol's bar a day late (NXST.NS had no
+        # 26 Oct 2026 bar that evening). An older bar is NOT today's close —
+        # reject it so the scrapers supply the real one.
+        if hist.index[-1].date() < latest_session_date():
+            return None
         close_val = float(hist["Close"].iloc[-1])
         if close_val > 0:
             return close_val
+    except Exception:
+        pass
+    return None
+
+
+def _yf_prev_close(ticker: str) -> Optional[float]:
+    """Close of the trading day before the latest session, from daily bars.
+
+    Date-based rather than fast_info.previous_close, so a late-posted bar on
+    Yahoo can't shift which day counts as "previous".
+    """
+    if yf is None:
+        return None
+    lookup = YF_TICKER_OVERRIDES.get(ticker, ticker)
+    try:
+        hist = yf.Ticker(lookup).history(period="10d", interval="1d")
+        session = latest_session_date()
+        before = hist[[ts.date() < session for ts in hist.index]]
+        if not before.empty:
+            val = float(before["Close"].iloc[-1])
+            return val if val > 0 else None
     except Exception:
         pass
     return None
@@ -889,13 +931,8 @@ def get_live_quote(
     fy = _fyers_quotes([ticker]).get(ticker)
     if fy and fy["prev_close"]:
         prev = fy["prev_close"]
-    if prev is None and yf is not None:
-        try:
-            lookup = YF_TICKER_OVERRIDES.get(ticker, ticker)
-            fi = yf.Ticker(lookup).fast_info
-            prev = float(fi.previous_close)
-        except Exception:
-            pass
+    if prev is None:
+        prev = _yf_prev_close(ticker)
     return price, prev, src
 
 
