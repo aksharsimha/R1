@@ -112,9 +112,12 @@ class TestGetLivePriceFallbackChain(unittest.TestCase):
 
     def setUp(self):
         # Keep the FYERS tier out of these (it has its own tests below)
-        patcher = mock.patch.object(nse_live, "_fyers_quotes", return_value={})
-        patcher.start()
-        self.addCleanup(patcher.stop)
+        # This chain is the in-hours one; pin the clock so the after-hours
+        # settlement path (a real yfinance call) never runs here.
+        for target, value in (("_fyers_quotes", {}), ("is_market_open", True)):
+            patcher = mock.patch.object(nse_live, target, return_value=value)
+            patcher.start()
+            self.addCleanup(patcher.stop)
         nse_live._price_cache.clear()
 
     def test_nse_success(self):
@@ -169,11 +172,18 @@ class TestFyersTier(unittest.TestCase):
         self.assertEqual((price, src), (150.0, "nse_live"))
         scraper.assert_not_called()
 
-    def test_settlement_close_preferred_after_hours(self):
+    def test_fyers_close_used_after_hours(self):
         with mock.patch.object(nse_live, "is_market_open", return_value=False), \
              mock.patch.object(nse_live, "_fyers_quotes", return_value=self.QUOTE), \
+             mock.patch.object(nse_live, "_yf_closing_price", return_value=149.5) as yf_close:
+            price, src = nse_live.get_live_price("TATASTEEL.NS")
+        self.assertEqual((price, src), (150.0, "nse_live"))
+        yf_close.assert_not_called()
+
+    def test_yfinance_close_after_hours_without_fyers(self):
+        with mock.patch.object(nse_live, "is_market_open", return_value=False), \
+             mock.patch.object(nse_live, "_fyers_quotes", return_value={}), \
              mock.patch.object(nse_live, "_yf_closing_price", return_value=149.5):
-            nse_live._price_cache.clear()
             price, src = nse_live.get_live_price("TATASTEEL.NS")
         self.assertEqual((price, src), (149.5, "yfinance"))
 

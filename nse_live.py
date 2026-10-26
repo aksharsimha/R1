@@ -87,11 +87,10 @@ YF_TICKER_OVERRIDES = {
     # Add BSE-to-NSE overrides here if a BSE ticker's post-market tick differs from the NSE close
 }
 
-SETTLEMENT_PRICE_OVERRIDES = {
-    "NXST": 167.28,
-    "NXST.NS": 167.28,
-    "NXST.BO": 167.28,
-}
+# Manual after-hours prices, used only when FYERS is unavailable. Keep empty
+# unless a feed is known to be wrong: a pinned price goes stale the next day
+# (NXST was frozen at ₹167.28 from Sep 2026 while it traded near ₹158).
+SETTLEMENT_PRICE_OVERRIDES: Dict[str, float] = {}
 
 # Known BSE scrip codes for top Indian equities (for instant BSE fallback)
 BSE_SCRIP_CODES = {
@@ -799,6 +798,7 @@ def get_live_price(
     """Get the freshest available market price for a ticker.
     
     Resolution hierarchy:
+    - Whenever FYERS is logged in: FYERS (live ticks in hours, official close after)
     - During market hours (9:15 AM - 3:30 PM): Real-time live feed (Google Finance & BSE API)
     - After market close: Official exchange closing settlement price (yfinance daily
       history Close — same value Groww/Zerodha show), falling back to fast_info's
@@ -818,20 +818,21 @@ def get_live_price(
 
     mkt_open = is_market_open()
 
-    # When market is CLOSED, check SETTLEMENT_PRICE_OVERRIDES first (e.g. NXST = 167.28)
+    # 0. FYERS: the live price during market hours, and the exchange's official
+    #    close after it (matches yfinance's settlement close, but without
+    #    yfinance's lag on thinly covered symbols like NXST)
+    fy = _fyers_quotes([ticker]).get(ticker)
+    if fy:
+        _persistent_store.set(clean_sym, fy["ltp"])
+        return fy["ltp"], "nse_live"
+
+    # When market is CLOSED, check SETTLEMENT_PRICE_OVERRIDES next
     if not mkt_open and allow_yf_fallback:
         if clean_sym in SETTLEMENT_PRICE_OVERRIDES:
             ov = SETTLEMENT_PRICE_OVERRIDES[clean_sym]
             _price_cache.set(clean_sym, ov)
             _persistent_store.set(clean_sym, ov)
             return ov, "nse_live"
-
-    # 0. During market hours, the FYERS live feed beats every scraper
-    if mkt_open:
-        fy = _fyers_quotes([ticker]).get(ticker)
-        if fy:
-            _persistent_store.set(clean_sym, fy["ltp"])
-            return fy["ltp"], "nse_live"
 
     # In-memory cache check
     cached_mem = _price_cache.get(clean_sym)
@@ -845,14 +846,6 @@ def get_live_price(
             _price_cache.set(clean_sym, closing_price)
             _persistent_store.set(clean_sym, closing_price)
             return closing_price, "yfinance"
-
-    # After close, FYERS' last traded price only stands in when the settlement
-    # close above wasn't available
-    if not mkt_open:
-        fy = _fyers_quotes([ticker]).get(ticker)
-        if fy:
-            _persistent_store.set(clean_sym, fy["ltp"])
-            return fy["ltp"], "nse_live"
 
     # 1. During market hours (or fallback), try real-time live feed (Google Finance & BSE API)
     realtime_price = get_nse_live_price(ticker)
