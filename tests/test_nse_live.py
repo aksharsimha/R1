@@ -110,6 +110,13 @@ class TestPersistentStore(unittest.TestCase):
 class TestGetLivePriceFallbackChain(unittest.TestCase):
     """The core resolution order: NSE → yfinance → cached → historical."""
 
+    def setUp(self):
+        # Keep the FYERS tier out of these (it has its own tests below)
+        patcher = mock.patch.object(nse_live, "_fyers_quotes", return_value={})
+        patcher.start()
+        self.addCleanup(patcher.stop)
+        nse_live._price_cache.clear()
+
     def test_nse_success(self):
         with mock.patch.object(nse_live, "get_nse_live_price", return_value=100.0):
             price, src = nse_live.get_live_price("TATASTEEL.NS")
@@ -142,6 +149,47 @@ class TestGetLivePriceFallbackChain(unittest.TestCase):
             price, src = nse_live.get_live_price("TATASTEEL.NS", allow_yf_fallback=False)
         self.assertEqual((price, src), (None, "historical"))
         yf_mock.assert_not_called()
+
+
+class TestFyersTier(unittest.TestCase):
+    """FYERS is tier 0 while the market is open, and supplies prev close."""
+
+    QUOTE = {"TATASTEEL.NS": {"ltp": 150.0, "prev_close": 148.0, "chp": 1.35,
+                              "via": "socket", "fyers_symbol": "NSE:TATASTEEL-EQ"}}
+
+    def setUp(self):
+        nse_live._price_cache.clear()
+        self.addCleanup(nse_live._price_cache.clear)
+
+    def test_used_first_when_market_open(self):
+        with mock.patch.object(nse_live, "is_market_open", return_value=True), \
+             mock.patch.object(nse_live, "_fyers_quotes", return_value=self.QUOTE), \
+             mock.patch.object(nse_live, "get_nse_live_price") as scraper:
+            price, src = nse_live.get_live_price("TATASTEEL.NS")
+        self.assertEqual((price, src), (150.0, "nse_live"))
+        scraper.assert_not_called()
+
+    def test_settlement_close_preferred_after_hours(self):
+        with mock.patch.object(nse_live, "is_market_open", return_value=False), \
+             mock.patch.object(nse_live, "_fyers_quotes", return_value=self.QUOTE), \
+             mock.patch.object(nse_live, "_yf_closing_price", return_value=149.5):
+            nse_live._price_cache.clear()
+            price, src = nse_live.get_live_price("TATASTEEL.NS")
+        self.assertEqual((price, src), (149.5, "yfinance"))
+
+    def test_quote_prev_close_from_fyers(self):
+        with mock.patch.object(nse_live, "is_market_open", return_value=True), \
+             mock.patch.object(nse_live, "_fyers_quotes", return_value=self.QUOTE):
+            price, prev, src = nse_live.get_live_quote("TATASTEEL.NS")
+        self.assertEqual((price, prev, src), (150.0, 148.0, "nse_live"))
+
+    def test_scrapers_used_when_fyers_unavailable(self):
+        with mock.patch.object(nse_live, "is_market_open", return_value=True), \
+             mock.patch.object(nse_live, "_fyers_quotes", return_value={}), \
+             mock.patch.object(nse_live, "get_nse_live_price", return_value=151.0):
+            nse_live._price_cache.clear()
+            price, src = nse_live.get_live_price("TATASTEEL.NS")
+        self.assertEqual((price, src), (151.0, "nse_live"))
 
 
 if __name__ == "__main__":

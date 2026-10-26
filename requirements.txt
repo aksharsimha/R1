@@ -17,3 +17,4 @@ razorpay>=2.0
 # MICHAEL's voice (George). ONNX engine, no torch needed. The model downloads on first use (~350MB)
 kokoro-onnx>=0.4.9
 soundfile>=0.12
+fyers-apiv3>=3.2.0

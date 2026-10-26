@@ -5,6 +5,8 @@ Fetches real-time stock and ETF prices for Indian equities (NSE/BSE)
 with sub-second latency and zero delays (vs yfinance's ~15-minute delay).
 
 Architecture:
+- Tier 0: FYERS broker API (fyers_feed.py) — live socket ticks + REST quotes,
+  used whenever credentials and today's token are present
 - Primary Tier: Direct Real-Time Market Feed (Google Finance Real-Time + BSE India Live API)
 - Fallback Tier 1: NSE India Direct API (rate-limited, session-managed)
 - Fallback Tier 2: Yahoo Finance fast_info
@@ -34,6 +36,11 @@ try:
     import yfinance as yf
 except ImportError:
     yf = None
+
+try:
+    import fyers_feed
+except Exception:
+    fyers_feed = None
 
 warnings.filterwarnings("ignore")
 
@@ -602,6 +609,16 @@ def _fetch_nse_direct_price(symbol: str) -> Optional[float]:
     return None
 
 
+def _fyers_quotes(tickers: List[str]) -> Dict[str, dict]:
+    """Quotes from the FYERS feed, or {} when it isn't configured / logged in."""
+    if fyers_feed is None:
+        return {}
+    try:
+        return fyers_feed.get_quotes(tickers)
+    except Exception:
+        return {}
+
+
 # =====================================================================
 # Real-Time Benchmark Indices
 # =====================================================================
@@ -617,7 +634,20 @@ def get_realtime_index_quotes() -> Dict[str, Dict[str, float]]:
         "SENSEX": "SENSEX:INDEXBOM",
     }
 
+    # FYERS live feed first
+    fy_map = {"NIFTY 50": "^NSEI", "SENSEX": "^BSESN"}
+    fy_quotes = _fyers_quotes(list(fy_map.values()))
+    for label, ticker in fy_map.items():
+        q = fy_quotes.get(ticker)
+        if q:
+            chg = q["chp"]
+            if chg is None and q["prev_close"]:
+                chg = (q["ltp"] - q["prev_close"]) / q["prev_close"] * 100
+            out[label] = {"last": q["ltp"], "chg": chg or 0.0}
+
     for label, query in index_queries.items():
+        if label in out:
+            continue
         try:
             url = f"https://www.google.com/finance/quote/{query}"
             resp = requests.get(url, headers=BROWSER_HEADERS, timeout=3.5)
@@ -796,6 +826,13 @@ def get_live_price(
             _persistent_store.set(clean_sym, ov)
             return ov, "nse_live"
 
+    # 0. During market hours, the FYERS live feed beats every scraper
+    if mkt_open:
+        fy = _fyers_quotes([ticker]).get(ticker)
+        if fy:
+            _persistent_store.set(clean_sym, fy["ltp"])
+            return fy["ltp"], "nse_live"
+
     # In-memory cache check
     cached_mem = _price_cache.get(clean_sym)
     if cached_mem is not None:
@@ -808,6 +845,14 @@ def get_live_price(
             _price_cache.set(clean_sym, closing_price)
             _persistent_store.set(clean_sym, closing_price)
             return closing_price, "yfinance"
+
+    # After close, FYERS' last traded price only stands in when the settlement
+    # close above wasn't available
+    if not mkt_open:
+        fy = _fyers_quotes([ticker]).get(ticker)
+        if fy:
+            _persistent_store.set(clean_sym, fy["ltp"])
+            return fy["ltp"], "nse_live"
 
     # 1. During market hours (or fallback), try real-time live feed (Google Finance & BSE API)
     realtime_price = get_nse_live_price(ticker)
@@ -847,7 +892,11 @@ def get_live_quote(
 
     price, src = get_live_price(ticker)
     prev = None
-    if yf is not None:
+    # FYERS prev close (usually already in the tick table) saves a yfinance call
+    fy = _fyers_quotes([ticker]).get(ticker)
+    if fy and fy["prev_close"]:
+        prev = fy["prev_close"]
+    if prev is None and yf is not None:
         try:
             lookup = YF_TICKER_OVERRIDES.get(ticker, ticker)
             fi = yf.Ticker(lookup).fast_info
