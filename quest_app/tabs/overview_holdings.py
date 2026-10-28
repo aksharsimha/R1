@@ -9,6 +9,46 @@ import ui_theme
 from risk_analyzer import AssetType
 from portfolio_ledger import add_asset, remove_asset, update_asset_holdings
 import nse_live as _nse
+from quest_app.tabs import live_prices
+
+
+def _holding_cards(df, animate=True):
+    """One card per holding: value, P&L, units, risk and weight bar."""
+    _enter = " q-enter" if animate else ""
+    def _risk_tone(b):
+        b = str(b).upper()
+        return 'pos' if b == 'LOW' else 'warn' if b == 'MODERATE' else 'neg'
+    _cards = ""
+    for _, r in df.iterrows():
+        _pos = r['P&L (₹)'] >= 0
+        _cls = 'q-pos' if _pos else 'q-neg'
+        _sgn = '+' if _pos else '−'
+        _tone = _risk_tone(r['Risk Bucket'])
+        _wt = min(float(r['Weight %']), 100.0)
+        _barcol = 'var(--q-pos)' if _pos else 'var(--q-text-3)'
+        _cards += (
+            f"<div class='q-card{_enter}' style='padding:13px 16px;margin-bottom:8px;'>"
+            "<div style='display:flex;justify-content:space-between;align-items:center;'>"
+            "<div style='display:flex;align-items:center;gap:10px;'>"
+            f"<span style='font-weight:500;color:var(--q-text);'>{r['Name']}</span>"
+            f"<span class='q-pill' style='background:var(--q-surface-2);color:var(--q-text-2);'>{str(r['Type']).upper()}</span></div>"
+            "<div class='q-mono' style='text-align:right;'>"
+            f"<div style='font-weight:500;color:var(--q-text);'>₹{r['Current Value (₹)']:,.2f}</div>"
+            f"<div class='{_cls}' style='font-size:.8rem;'>{_sgn}{abs(r['P&L %']):.2f}% · {_sgn}₹{abs(r['P&L (₹)']):,.2f}</div></div></div>"
+            "<div style='display:flex;justify-content:space-between;align-items:center;margin-top:7px;font-size:.72rem;color:var(--q-text-3);'>"
+            f"<span class='q-mono'>{r['Quantity']:g} units · invested ₹{r['Invested (₹)']:,.2f}</span>"
+            f"{ui_theme.pill(str(r['Risk Bucket']).title() + ' risk', _tone)}</div>"
+            "<div style='height:5px;background:var(--q-surface-2);border-radius:3px;margin-top:9px;overflow:hidden;'>"
+            f"<div class='q-bar' style='width:{_wt:.1f}%;height:100%;background:{_barcol};'></div></div></div>"
+        )
+    st.markdown(_cards, unsafe_allow_html=True)
+
+
+def _cards_live(df, summary, current_assets):
+    """Holding cards re-priced from FYERS; a fragment that ticks in market hours."""
+    if live_prices.available():
+        df, summary, _ = live_prices.refresh(df, summary, current_assets)
+    _holding_cards(df, animate=not live_prices.is_live())
 
 
 def render(df=None, summary=None, current_assets=None, _user_info=None,
@@ -45,33 +85,7 @@ def render(df=None, summary=None, current_assets=None, _user_info=None,
             return None
 
     if not df.empty:
-        def _risk_tone(b):
-            b = str(b).upper()
-            return 'pos' if b == 'LOW' else 'warn' if b == 'MODERATE' else 'neg'
-        _cards = ""
-        for _, r in df.iterrows():
-            _pos = r['P&L (₹)'] >= 0
-            _cls = 'q-pos' if _pos else 'q-neg'
-            _sgn = '+' if _pos else '−'
-            _tone = _risk_tone(r['Risk Bucket'])
-            _wt = min(float(r['Weight %']), 100.0)
-            _barcol = 'var(--q-pos)' if _pos else 'var(--q-text-3)'
-            _cards += (
-                "<div class='q-card q-enter' style='padding:13px 16px;margin-bottom:8px;'>"
-                "<div style='display:flex;justify-content:space-between;align-items:center;'>"
-                "<div style='display:flex;align-items:center;gap:10px;'>"
-                f"<span style='font-weight:500;color:var(--q-text);'>{r['Name']}</span>"
-                f"<span class='q-pill' style='background:var(--q-surface-2);color:var(--q-text-2);'>{str(r['Type']).upper()}</span></div>"
-                "<div class='q-mono' style='text-align:right;'>"
-                f"<div style='font-weight:500;color:var(--q-text);'>₹{r['Current Value (₹)']:,.2f}</div>"
-                f"<div class='{_cls}' style='font-size:.8rem;'>{_sgn}{abs(r['P&L %']):.2f}% · {_sgn}₹{abs(r['P&L (₹)']):,.2f}</div></div></div>"
-                "<div style='display:flex;justify-content:space-between;align-items:center;margin-top:7px;font-size:.72rem;color:var(--q-text-3);'>"
-                f"<span class='q-mono'>{r['Quantity']:g} units · invested ₹{r['Invested (₹)']:,.2f}</span>"
-                f"{ui_theme.pill(str(r['Risk Bucket']).title() + ' risk', _tone)}</div>"
-                "<div style='height:5px;background:var(--q-surface-2);border-radius:3px;margin-top:9px;overflow:hidden;'>"
-                f"<div class='q-bar' style='width:{_wt:.1f}%;height:100%;background:{_barcol};'></div></div></div>"
-            )
-        st.markdown(_cards, unsafe_allow_html=True)
+        live_prices.fragment(_cards_live)(df, summary, current_assets)
 
     def _search_tickers(query: str):
         if not query or not query.strip(): return []

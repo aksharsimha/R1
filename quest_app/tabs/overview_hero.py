@@ -9,6 +9,7 @@ import ui_theme
 from risk_analyzer import AssetType
 from portfolio_ledger import add_asset, remove_asset, update_asset_holdings
 import nse_live as _nse
+from quest_app.tabs import live_prices
 
 
 @st.cache_data(ttl=10, show_spinner=False)
@@ -46,23 +47,13 @@ def _load_market_holidays():
     return _nse.get_holiday_calendar()
 
 
-def render(df=None, summary=None, current_assets=None, _user_info=None,
-           portfolio_sentiment_score=None, _sentiment_neg_count=None, comp_score=None):
-    total_invested = df['Invested (\u20b9)'].sum() if df is not None and not df.empty else 0.0
-    total_pnl = df['P&L (\u20b9)'].sum() if df is not None and not df.empty else 0.0
+def _hero_block(df, summary, today=None, animate=True):
+    """Portfolio value, P&L, today's change, NIFTY/SENSEX and headline metrics."""
+    _fin = "fin" if animate else ""
+    _enter = " q-enter" if animate else ""
+    total_invested = df['Invested (₹)'].sum() if df is not None and not df.empty else 0.0
+    total_pnl = df['P&L (₹)'].sum() if df is not None and not df.empty else 0.0
     total_pnl_perc = (total_pnl / total_invested * 100) if total_invested > 0 else 0.0
-    try:
-        total_val = summary['total_value']
-    except Exception:
-        total_val = 0.0
-    if df.empty:
-        st.markdown(
-            "<div class='q-card q-enter' style='margin-bottom:16px;border-left:3px solid var(--q-accent);border-radius:0 12px 12px 0;'>"
-            "<div style='font-size:1.1rem;font-weight:500;color:var(--q-text);margin-bottom:4px;'>👋 Welcome to QUEST!</div>"
-            "<div style='font-size:.9rem;color:var(--q-text-2);line-height:1.6;'>Your portfolio is empty. "
-            "Scroll down to <b>＋ Add a stock</b> (type a company name and we'll find the ticker for you) — "
-            "then your live value, risk score, news, and forecast all come to life.</div></div>",
-            unsafe_allow_html=True)
 
     # ── Hero / Overview header (themed) ──────────────────────────────────────
     _pnl_pos = total_pnl >= 0
@@ -119,6 +110,14 @@ def render(df=None, summary=None, current_assets=None, _user_info=None,
     _idx_col = (f"<div style='flex:1;min-width:160px;display:flex;flex-direction:column;gap:10px;'>{_idx_html}</div>"
                 if _idx_html else "")
 
+    _today_html = ''
+    if today is not None:
+        _td, _tdp = today
+        _td_col = _hp['pos'] if _td >= 0 else _hp['neg']
+        _td_sign = '+' if _td >= 0 else '−'
+        _today_html = (f"<div class='mono' style='font-size:.85rem;margin-top:2px;color:{_td_col};'>"
+                       f"Today {_td_sign}₹{abs(_td):,.2f} ({_td_sign}{abs(_tdp):.2f}%)</div>")
+
     _hero_comp = f'''<!doctype html><html><head><meta charset="utf-8">
     <style>
     @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap');
@@ -129,11 +128,12 @@ def render(df=None, summary=None, current_assets=None, _user_info=None,
     @keyframes fin{{from{{opacity:0;transform:translateY(8px);}}to{{opacity:1;transform:translateY(0);}}}}
     .fin{{animation:fin .5s cubic-bezier(.22,.61,.36,1) both;}}
     </style></head><body>
-    <div class="fin" style="display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start;">
+    <div class="{_fin}" style="display:flex;gap:20px;flex-wrap:wrap;align-items:flex-start;">
       <div style="flex:2;min-width:240px;">
         <div style="font-size:.78rem;color:{_hp['text_3']};">Portfolio value</div>
         <div id="qv" class="cu mono" data-start="{_prev_val}" data-target="{_cur_val}" data-dec="2" data-prefix="₹" style="font-size:2.4rem;font-weight:500;color:{_hp['text']};letter-spacing:-1.2px;line-height:1.1;">₹{_cur_val:,.2f}</div>
         <div class="mono" style="font-size:1rem;font-weight:500;margin-top:2px;color:{_pnl_color};">{_pnl_sign}{total_pnl_perc:.2f}% · {_pnl_sign}₹{total_pnl:,.2f}</div>
+        {_today_html}
         <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap;">
           <span class="pill" style="background:{_mkt_bg};color:{_mkt_fg};">{_mkt_status}</span>
           <span class="pill" style="background:{_src_bg};color:{_src_fg};">{_src_label}</span>
@@ -160,11 +160,40 @@ def render(df=None, summary=None, current_assets=None, _user_info=None,
 
     st.markdown(f'''
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:4px 0 22px;">
-      <div class="q-metric q-enter" style="animation-delay:.05s;"><div class="lbl">Invested</div><div class="val">₹{total_invested:,.2f}</div></div>
-      <div class="q-metric q-enter" style="animation-delay:.10s;"><div class="lbl">Assets</div><div class="val">{summary['n_assets']}</div></div>
-      <div class="q-metric q-enter" style="animation-delay:.15s;"><div class="lbl">Risk score</div><div class="val" style="color:var(--q-{_risk_tone});">{_score:.1f} · {_risk_bucket.title()}</div></div>
+      <div class="q-metric{_enter}" style="animation-delay:.05s;"><div class="lbl">Invested</div><div class="val">₹{total_invested:,.2f}</div></div>
+      <div class="q-metric{_enter}" style="animation-delay:.10s;"><div class="lbl">Assets</div><div class="val">{summary['n_assets']}</div></div>
+      <div class="q-metric{_enter}" style="animation-delay:.15s;"><div class="lbl">Risk score</div><div class="val" style="color:var(--q-{_risk_tone});">{_score:.1f} · {_risk_bucket.title()}</div></div>
     </div>
     ''', unsafe_allow_html=True)
+
+
+def _hero_live(df, summary, current_assets):
+    """Hero re-priced from FYERS; runs as a fragment that ticks in market hours."""
+    today = None
+    if live_prices.available():
+        df, summary, today = live_prices.refresh(df, summary, current_assets)
+    _hero_block(df, summary, today, animate=not live_prices.is_live())
+
+
+def render(df=None, summary=None, current_assets=None, _user_info=None,
+           portfolio_sentiment_score=None, _sentiment_neg_count=None, comp_score=None):
+    total_invested = df['Invested (\u20b9)'].sum() if df is not None and not df.empty else 0.0
+    total_pnl = df['P&L (\u20b9)'].sum() if df is not None and not df.empty else 0.0
+    total_pnl_perc = (total_pnl / total_invested * 100) if total_invested > 0 else 0.0
+    try:
+        total_val = summary['total_value']
+    except Exception:
+        total_val = 0.0
+    if df.empty:
+        st.markdown(
+            "<div class='q-card q-enter' style='margin-bottom:16px;border-left:3px solid var(--q-accent);border-radius:0 12px 12px 0;'>"
+            "<div style='font-size:1.1rem;font-weight:500;color:var(--q-text);margin-bottom:4px;'>👋 Welcome to QUEST!</div>"
+            "<div style='font-size:.9rem;color:var(--q-text-2);line-height:1.6;'>Your portfolio is empty. "
+            "Scroll down to <b>＋ Add a stock</b> (type a company name and we'll find the ticker for you) — "
+            "then your live value, risk score, news, and forecast all come to life.</div></div>",
+            unsafe_allow_html=True)
+
+    live_prices.fragment(_hero_live)(df, summary, current_assets)
 
     # ── Market Holiday Calendar (Google-Calendar style) ──────────────────────
     import calendar as _calmod

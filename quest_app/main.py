@@ -571,16 +571,9 @@ st.markdown(f"""
 
 # Analyze Data — cached in session_state so a full re-fetch + re-analysis
 # only happens once every 180s (3m), not on every navigation or widget interaction.
-# While the market is open, prices stream in from FYERS and a re-run takes
-# ~0.2s (history is cached), so refresh every few seconds and auto-reload
-# the Overview page so holdings move with the market.
-import nse_live as _nse_rt
-_LIVE_MODE = _nse_rt.is_market_open()
-_ANALYSIS_TTL = 10 if _LIVE_MODE else 180  # seconds
-_LIVE_REFRESH_MS = 15_000
-if _LIVE_MODE and section == "Overview":
-    from streamlit_autorefresh import st_autorefresh
-    st_autorefresh(interval=_LIVE_REFRESH_MS, key="live_prices_refresh")
+# Live prices on Overview tick in place via fragments (quest_app/tabs/live_prices.py),
+# so this full analysis only needs to refresh the risk metrics.
+_ANALYSIS_TTL = 180  # seconds
 _now_ts_analysis = time.time()
 _analysis_stale = (
     "_analysis_df" not in st.session_state
