@@ -277,10 +277,18 @@ class _PersistentPriceStore:
         except OSError:
             pass
 
+    # Live pages price ~20 symbols every few seconds; rewriting the whole file
+    # on each one meant ~13 writes/s into a OneDrive-synced folder. Keep every
+    # update in memory and write the file at most this often.
+    FLUSH_INTERVAL = 30  # seconds
+
     def set(self, symbol: str, price: float):
         with self._lock:
-            self._data[symbol] = {"price": float(price), "ts": time.time()}
-            self._flush()
+            now = time.time()
+            self._data[symbol] = {"price": float(price), "ts": now}
+            if now - getattr(self, "_last_flush", 0.0) >= self.FLUSH_INTERVAL:
+                self._flush()
+                self._last_flush = now
 
     def get(self, symbol: str) -> Optional[float]:
         with self._lock:
@@ -680,14 +688,17 @@ def get_realtime_index_quotes() -> Dict[str, Dict[str, float]]:
                 price = _extract_google_finance_price(resp.text)
                 if price is not None and price > 0:
                     # Look for change percentage in html
-                    chg = 0.0
+                    chg = None
                     soup = BeautifulSoup(resp.text, "html.parser")
                     chg_el = soup.select_one("div.JwPp0e") or soup.select_one("span.CldjBe")
                     if chg_el and "%" in chg_el.text:
                         m_chg = re.search(r"([+-]?[\d.]+)%", chg_el.text)
                         if m_chg:
                             chg = float(m_chg.group(1))
-                    out[label] = {"last": price, "chg": chg}
+                    # Google's markup changes; when the % can't be read, leave the
+                    # index to the yfinance fallback rather than showing a fake 0.00%
+                    if chg is not None:
+                        out[label] = {"last": price, "chg": chg}
         except Exception:
             pass
 

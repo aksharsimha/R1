@@ -67,6 +67,26 @@ class TestSymbolMaster(unittest.TestCase):
         self.assertIsNone(fyers_feed.to_fyers_symbol("AAPL"))
 
 
+class TestSymbolMasterRefresh(unittest.TestCase):
+    def test_failed_download_not_retried_on_every_call(self):
+        master = fyers_feed._SymbolMaster()
+        master._loaded, master._maps, master._day = True, {}, "2000-01-01"
+        with mock.patch.object(master, "_download", return_value=False) as dl:
+            for _ in range(5):
+                master.lookup("NSE", "SBIN")
+        self.assertEqual(dl.call_count, 1)
+
+    def test_stale_map_refreshes_in_background(self):
+        master = fyers_feed._SymbolMaster()
+        master._loaded, master._day = True, "2000-01-01"
+        master._maps = {"NSE": {"SBIN": "NSE:SBIN-EQ"}}
+        started = []
+        with mock.patch.object(fyers_feed.threading, "Thread",
+                               side_effect=lambda **kw: started.append(kw) or mock.Mock()):
+            self.assertEqual(master.lookup("NSE", "SBIN"), "NSE:SBIN-EQ")  # served at once
+        self.assertEqual(len(started), 1)
+
+
 class TestTokenStore(unittest.TestCase):
     def setUp(self):
         fd, self.path = tempfile.mkstemp(suffix=".json")

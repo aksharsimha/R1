@@ -257,8 +257,6 @@ def live_forecast(holdings, bias: float = 0.0, sentiment: float = 0.0,
     dvol_port = float(port_ret.ewm(span=20).std().iloc[-1])
     dvol_long = float(port_ret.tail(120).std())
 
-    sent_tilt = max(-0.004, min(0.004, sentiment * 0.01))
-
     # Recent directional accuracy (rolling, honest scorecard)
     acc = None
     try:
@@ -272,25 +270,42 @@ def live_forecast(holdings, bias: float = 0.0, sentiment: float = 0.0,
     except Exception:
         acc = None
 
-    center = base * (1 + pred_ret_port + sent_tilt) + bias  # bias (₹) = self-correction
-    center_ret = center / base - 1
-    sig1 = base * dvol_port
-    sig2 = base * 1.96 * dvol_port
     p_big = round(2 * _norm_sf(0.02 / dvol_port) * 100) if dvol_port > 0 else 0
     var95 = base * 1.645 * dvol_port
 
-    return {
-        "base": base, "center": center, "center_ret_pct": round(center_ret * 100, 2),
-        "range1_low": center - sig1, "range1_high": center + sig1,
-        "range2_low": center - sig2, "range2_high": center + sig2,
+    fc = {
+        "base": base, "pred_ret": pred_ret_port, "dvol_port": dvol_port,
         "p_big_move_pct": p_big, "var95": var95,
         "dvol_port_pct": round(dvol_port * 100, 2),
         "vol_regime": "elevated" if dvol_port > dvol_long else "calm",
-        "market_regime": regime, "bias_applied": round(float(bias), 2),
-        "sentiment": sentiment, "pos_momentum": pos_mom, "n_stocks": len(series),
+        "market_regime": regime, "pos_momentum": pos_mom, "n_stocks": len(series),
         "recent_dir_acc_pct": acc,
         "per_stock": sorted(per_stock, key=lambda x: -abs(x["est_move_pct"])),
     }
+    return adjust_forecast(fc, bias=bias, sentiment=sentiment)
+
+
+def adjust_forecast(fc: dict, bias: float = 0.0, sentiment: float = 0.0) -> dict:
+    """Apply the news tilt and the self-correction bias (₹) to a forecast.
+
+    These only shift the final centre and ranges, so the expensive model fit in
+    live_forecast can be cached once per day and adjusted cheaply afterwards.
+    """
+    if not fc or fc.get("error"):
+        return fc
+    base, dvol_port = fc["base"], fc["dvol_port"]
+    sent_tilt = max(-0.004, min(0.004, sentiment * 0.01))
+    center = base * (1 + fc["pred_ret"] + sent_tilt) + bias  # bias (₹) = self-correction
+    sig1 = base * dvol_port
+    sig2 = base * 1.96 * dvol_port
+    out = dict(fc)
+    out.update({
+        "center": center, "center_ret_pct": round((center / base - 1) * 100, 2),
+        "range1_low": center - sig1, "range1_high": center + sig1,
+        "range2_low": center - sig2, "range2_high": center + sig2,
+        "bias_applied": round(float(bias), 2), "sentiment": sentiment,
+    })
+    return out
 
 
 def report(tickers: list[str]) -> str:

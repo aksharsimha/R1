@@ -11,15 +11,23 @@ from portfolio_ledger import add_asset, remove_asset, update_asset_holdings
 import nse_live as _nse
 
 
-# Saved to disk so a Streamlit restart doesn't retrain (~9s). The forecast
-# date `day` is part of the key, so a new forecast is still trained daily.
+# The model fit (~9s) is cached on disk per holdings + forecast day, so restarts
+# and price/news changes don't retrain. Bias and sentiment only shift the final
+# number, so they're applied afterwards (prediction_engine.adjust_forecast) and
+# kept out of the cache key — the live portfolio value feeds the bias cap and
+# changes every tick, which used to force a retrain on nearly every visit.
 @st.cache_data(persist="disk", show_spinner="Training the forecast model on 5 years of data…")
-def _v2_forecast(holdings, day, bias, sent):
+def _v2_forecast_base(holdings, day):
     try:
         import prediction_engine as _pe
-        return _pe.live_forecast(list(holdings), bias=bias, sentiment=sent)
+        return _pe.live_forecast(list(holdings))
     except Exception as e:
         return {"error": str(e)}
+
+
+def _v2_forecast(holdings, day, bias, sent):
+    import prediction_engine as _pe
+    return _pe.adjust_forecast(_v2_forecast_base(holdings, day), bias=bias, sentiment=sent)
 
 
 def render(df=None, summary=None, current_assets=None, _user_info=None,

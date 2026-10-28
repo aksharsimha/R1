@@ -334,7 +334,11 @@ else:
                 add_remembered_account(_switch_user_info["username"], _switch_user_info.get("display_name"))
                 
             # WIPE OLD CACHED DATA BEFORE RERUN TO PREVENT CROSS-ACCOUNT LEAKS
-            for k in ["firebase_hydrated", "show_risk_breakdown", "_sentiment_score", "_sentiment_neg_count", "_sentiment_ts", "do_logout", "_analysis_df", "_analysis_summary", "_analysis_ts"]:
+            for k in ["firebase_hydrated", "show_risk_breakdown", "_sentiment_score", "_sentiment_neg_count", "_sentiment_ts", "do_logout", "_analysis_df", "_analysis_summary", "_analysis_ts",
+                      # per-user state that must not carry over to another account
+                      "_analysis_placeholder", "_hero_prev_val", "active_chat_id", "michael_pending",
+                      "michael_speak_next", "td_result", "td_attempt", "td_practice_result", "quiz_results",
+                      "edu_test_state", "pending_payment_amount", "payment_credited", "vt_trade_msg", "gm_trade_msg"]:
                 if k in st.session_state:
                     del st.session_state[k]
                     
@@ -575,14 +579,18 @@ st.markdown(f"""
 # so this full analysis only needs to refresh the risk metrics.
 _ANALYSIS_TTL = 180  # seconds
 _now_ts_analysis = time.time()
+_LIGHT_PAGES = ["Planner", "Chat", "Activity"]
 _analysis_stale = (
     "_analysis_df" not in st.session_state
     or "_analysis_summary" not in st.session_state
     or (_now_ts_analysis - st.session_state.get("_analysis_ts", 0)) > _ANALYSIS_TTL
+    # An empty placeholder from a lightweight page must not stand in for the
+    # real analysis once the user opens a portfolio page
+    or (st.session_state.get("_analysis_placeholder") and section not in _LIGHT_PAGES)
 )
 
 # If navigating to lightweight non-portfolio tab and cache is not ready, avoid blocking on fresh scrape
-if section in ["Planner", "Chat", "Activity"] and "_analysis_df" not in st.session_state:
+if section in _LIGHT_PAGES and "_analysis_df" not in st.session_state:
     st.session_state["_analysis_df"] = pd.DataFrame()
     st.session_state["_analysis_summary"] = {
         "total_value": 0.0, "portfolio_risk_score": 0.0,
@@ -590,6 +598,7 @@ if section in ["Planner", "Chat", "Activity"] and "_analysis_df" not in st.sessi
         "market_status": "Active", "market_open": True, "dominant_source": "cached"
     }
     st.session_state["_analysis_ts"] = _now_ts_analysis
+    st.session_state["_analysis_placeholder"] = True
     _analysis_stale = False
 
 # ── Debug timing (visible only when ?debug=1 is in the URL) ──────────────────
@@ -605,6 +614,7 @@ with st.spinner("Analyzing portfolio data..."):
             st.session_state["_analysis_df"] = df
             st.session_state["_analysis_summary"] = summary
             st.session_state["_analysis_ts"] = _now_ts_analysis
+            st.session_state.pop("_analysis_placeholder", None)
 
             # ── Steps 1-3: EWMA + prediction grading — only when analysis refreshes ──
             # Gated by _analysis_stale so file I/O doesn't run on every widget click.

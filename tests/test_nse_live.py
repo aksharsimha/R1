@@ -122,6 +122,14 @@ class TestPersistentStore(unittest.TestCase):
         store = nse_live._PersistentPriceStore(path=self.path, max_age=3600)
         self.assertIsNone(store.get("NOPE"))
 
+    def test_disk_writes_throttled(self):
+        store = nse_live._PersistentPriceStore(path=self.path, max_age=3600)
+        with mock.patch.object(store, "_flush", wraps=store._flush) as flush:
+            for i in range(20):
+                store.set("TATASTEEL", 100.0 + i)
+        self.assertEqual(flush.call_count, 1)          # not once per price
+        self.assertEqual(store.get("TATASTEEL"), 119.0)  # memory always current
+
 
 class TestGetLivePriceFallbackChain(unittest.TestCase):
     """The core resolution order: NSE → yfinance → cached → historical."""

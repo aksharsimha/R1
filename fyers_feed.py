@@ -322,6 +322,14 @@ class _SymbolMaster:
             pass
         return True
 
+    RETRY_SECS = 600  # after a failed download, wait before trying again
+
+    def _refresh_bg(self):
+        try:
+            self._download()
+        finally:
+            self._refreshing = False
+
     def _ensure(self):
         today = datetime.now(IST).strftime("%Y-%m-%d")
         if self._loaded and self._day == today:
@@ -330,9 +338,18 @@ class _SymbolMaster:
             if not self._loaded:
                 self._load_disk()
                 self._loaded = True
-            if self._day != today:
-                # Keep yesterday's map if today's download fails
-                self._download()
+            if self._day == today or getattr(self, "_refreshing", False):
+                return
+            if time.time() - getattr(self, "_last_attempt", 0.0) < self.RETRY_SECS:
+                return  # a recent download failed; don't block every price call on it
+            self._last_attempt = time.time()
+            if self._maps:
+                # Yesterday's map is fine for now — refresh without blocking prices
+                self._refreshing = True
+                threading.Thread(target=self._refresh_bg, daemon=True,
+                                 name="fyers-symbols").start()
+            else:
+                self._download()  # first run ever: nothing to map with yet
 
     def lookup(self, exchange: str, name: str) -> Optional[str]:
         self._ensure()

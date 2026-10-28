@@ -332,14 +332,28 @@ def _normalize_quote(ticker: str, quote: dict, source: str) -> Optional[dict]:
     }
 
 
-@lru_cache(maxsize=1)
+_FX_TTL = 900  # seconds
+_fx_cache = {"rate": None, "ts": 0.0}
+
+
 def get_usd_inr() -> float:
+    """USD→INR rate, refreshed every 15 min.
+
+    Previously an lru_cache(maxsize=1): the first rate fetched (or the ₹83.50
+    fallback, if that first fetch failed) was kept for the life of the server.
+    """
+    now = time.time()
+    if _fx_cache["rate"] and now - _fx_cache["ts"] < _FX_TTL:
+        return _fx_cache["rate"]
     try:
-        quote = yf.Ticker("USDINR=X")
-        # Get the latest regular market price
-        return float(quote.fast_info.last_price)
-    except:
-        return 83.50  # Fallback exchange rate
+        rate = float(yf.Ticker("USDINR=X").fast_info.last_price)
+        if rate > 0:
+            _fx_cache.update(rate=rate, ts=now)
+            return rate
+    except Exception:
+        pass
+    # Keep the last good rate over the hard-coded fallback; don't cache either
+    return _fx_cache["rate"] or 83.50
 
 @lru_cache(maxsize=512)
 def _get_quote_cached(ticker: str, cache_bucket: int) -> Optional[dict]:
@@ -366,6 +380,9 @@ def _get_quote_cached(ticker: str, cache_bucket: int) -> Optional[dict]:
 def get_quote(symbol: str, company: str = "") -> Optional[dict]:
     ticker = _ticker(symbol)
     quote = _get_quote_cached(ticker, int(time.time() // _QUOTE_CACHE_SECONDS))
+    # Hand out a copy: the cached dict is shared, and callers (including the
+    # company override here) would otherwise edit the cache for everyone.
+    quote = dict(quote) if quote else quote
     if quote and company:
         quote["company"] = company
     return quote
