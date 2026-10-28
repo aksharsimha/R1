@@ -11,12 +11,20 @@ from portfolio_ledger import add_asset, remove_asset, update_asset_holdings
 import nse_live as _nse
 
 
-@st.cache_data(ttl=300, show_spinner=False)
+@st.cache_data(ttl=10, show_spinner=False)
 def _fetch_index_quotes():
-    out = {}
+    # Live FYERS index values first (falls back to scrapers / yfinance inside)
+    try:
+        out = _nse.get_realtime_index_quotes()
+        if len(out) == 2:
+            return out
+    except Exception:
+        out = {}
     try:
         import yfinance as yf
         for _k, _tk in (('NIFTY 50', '^NSEI'), ('SENSEX', '^BSESN')):
+            if _k in out:
+                continue
             try:
                 _fi = yf.Ticker(_tk).fast_info
                 _last = float(_fi.last_price)
