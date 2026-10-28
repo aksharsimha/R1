@@ -163,13 +163,25 @@ def sync_edu_progress(username: str, edu_file: str):
         print(f"[Sync] Edu progress sync failed: {e}", file=sys.stderr)
 
 
+_bg_sync = None
+
+
 def trigger_sync(username: str, filepath: str):
-    """Route-based sync trigger — called by edu_db after saving edu_progress.json."""
+    """Route-based sync trigger — called by edu_db after saving edu_progress.json.
+
+    The Firestore write runs on a single background worker so page loads don't
+    wait ~0.25s on it. One worker keeps writes in order, and each one re-reads
+    the file when it runs, so the newest saved state is what lands.
+    """
+    global _bg_sync
     if not username:
         return
     basename = os.path.basename(filepath)
     if basename == "edu_progress.json":
-        sync_edu_progress(username, filepath)
+        if _bg_sync is None:
+            from concurrent.futures import ThreadPoolExecutor
+            _bg_sync = ThreadPoolExecutor(max_workers=1, thread_name_prefix="edu-sync")
+        _bg_sync.submit(sync_edu_progress, username, filepath)
 
 
 # ──────────────────────────────────────────────────────────────────────────────

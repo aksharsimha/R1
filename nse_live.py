@@ -625,6 +625,15 @@ def _fetch_nse_direct_price(symbol: str) -> Optional[float]:
     return None
 
 
+def prefetch_quotes(tickers: List[str]) -> None:
+    """Warm the FYERS tick table for many tickers with one batched request.
+
+    Call before pricing a list of tickers one by one (e.g. from a thread
+    pool): otherwise each ticker costs its own rate-limited REST call.
+    """
+    _fyers_quotes(list(tickers))
+
+
 def _fyers_quotes(tickers: List[str]) -> Dict[str, dict]:
     """Quotes from the FYERS feed, or {} when it isn't configured / logged in."""
     if fyers_feed is None:

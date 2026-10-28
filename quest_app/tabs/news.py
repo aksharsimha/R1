@@ -447,11 +447,22 @@ def get_upcoming_corporate_calendar(holding_tickers_tuple=None):
             if sym not in base_tickers and not sym.startswith("^"):
                 base_tickers.append(sym)
                 
-    events = []
-    for sym in base_tickers[:10]:
+    def _calendar_of(sym):
         try:
-            ticker = yf.Ticker(sym)
-            cal = ticker.calendar
+            return yf.Ticker(sym).calendar
+        except Exception:
+            return None
+
+    # Fetch all calendars at once (one Yahoo round trip each, in parallel)
+    from concurrent.futures import ThreadPoolExecutor
+    _syms = base_tickers[:10]
+    with ThreadPoolExecutor(max_workers=len(_syms)) as _pool:
+        _cals = dict(zip(_syms, _pool.map(_calendar_of, _syms)))
+
+    events = []
+    for sym in _syms:
+        try:
+            cal = _cals.get(sym)
             short_name = sym.replace(".NS", "")
             
             if isinstance(cal, dict):
@@ -536,7 +547,14 @@ def render(df=None, summary=None, current_assets=None, _user_info=None,
     # Check news_access entitlement
     has_news = False
     if _username and _username != "User":
-        has_news = firebase_db.has_entitlement(_username, "news_access")
+        # One Firestore check per minute per session, not one per visit
+        _ent_key = f"_ent_news_access_{_username}"
+        _ent = st.session_state.get(_ent_key)
+        if _ent and time.time() - _ent[1] < 60:
+            has_news = _ent[0]
+        else:
+            has_news = firebase_db.has_entitlement(_username, "news_access")
+            st.session_state[_ent_key] = (has_news, time.time())
     else:
         try:
             import edu_db
@@ -883,14 +901,18 @@ def render(df=None, summary=None, current_assets=None, _user_info=None,
     current_assets = current_assets or []
     all_articles = get_live_market_feed(current_assets, limit_per_source=4)
     
-    # Compute per-holding sentiments
+    # Compute per-holding sentiments. Same arguments as main.py's portfolio
+    # sentiment pass (limit=4), so these are cache hits rather than 19 fresh
+    # news fetches; any misses run in parallel.
+    from concurrent.futures import ThreadPoolExecutor
+    _sent_targets = [(getattr(a, "identifier", None), getattr(a, "name", None)) for a in current_assets]
+    _sent_targets = [(i, n or i) for i, n in _sent_targets if i]
     statuses = {}
-    for asset_obj in current_assets:
-        ident = getattr(asset_obj, "identifier", None)
-        name = getattr(asset_obj, "name", ident)
-        if ident:
-            sent_res = get_asset_sentiment(ident, stock_name=name, limit=6)
-            statuses[ident] = sent_res.get("status", "Neutral")
+    if _sent_targets:
+        with ThreadPoolExecutor(max_workers=min(8, len(_sent_targets))) as _pool:
+            _results = _pool.map(lambda t: get_asset_sentiment(t[0], stock_name=t[1], limit=4), _sent_targets)
+            for (ident, _), sent_res in zip(_sent_targets, _results):
+                statuses[ident] = sent_res.get("status", "Neutral")
 
     # Calculate metrics
     n_bull = sum(1 for s in statuses.values() if s == "Bullish")

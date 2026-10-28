@@ -11,6 +11,13 @@ from portfolio_ledger import add_asset, remove_asset, update_asset_holdings, get
 import nse_live as _nse
 
 
+@st.cache_data(ttl=3600, show_spinner=False)
+def _lifetime_history(ticker: str) -> pd.DataFrame:
+    """Full daily history since listing (a large download — cached for an hour)."""
+    import yfinance as yf
+    return yf.download(ticker, period="max", progress=False, auto_adjust=True, multi_level_index=False)
+
+
 def render(df=None, summary=None, current_assets=None, _user_info=None,
            portfolio_sentiment_score=None, _sentiment_neg_count=None, comp_score=None):
     total_invested = df['Invested (\u20b9)'].sum() if df is not None and not df.empty else 0.0
@@ -49,9 +56,9 @@ def render(df=None, summary=None, current_assets=None, _user_info=None,
                         from risk_analyzer import fetch_mf_history
                         hist_df = fetch_mf_history(selected_asset_obj.identifier, lookback_years=20)
                     elif selected_asset_obj.asset_type == AssetType.DIGITAL_GOLD:
-                        hist_df = yf.download("GOLDBEES.NS", period="max", progress=False, auto_adjust=True, multi_level_index=False)
+                        hist_df = _lifetime_history("GOLDBEES.NS")
                     else:
-                        hist_df = yf.download(selected_asset_obj.identifier, period="max", progress=False, auto_adjust=True, multi_level_index=False)
+                        hist_df = _lifetime_history(selected_asset_obj.identifier)
 
                     if not hist_df.empty:
                         fig = px.line(hist_df, x=hist_df.index, y="Close")

@@ -37,7 +37,10 @@ except ImportError:
 
 try:
     import streamlit as st
-    _cache = st.cache_data(ttl=180, show_spinner=False)
+    # Daily price history only gains a bar once a day; live prices come from
+    # nse_live separately, so an hour's cache keeps risk metrics current
+    # without refetching ~20 two-year histories on every 3-minute refresh.
+    _cache = st.cache_data(ttl=3600, show_spinner=False)
 except ImportError:
     _cache = lambda f: f
 
@@ -220,6 +223,14 @@ def batch_fetch_live_prices(assets: List[Asset]) -> Dict[str, tuple]:
 
     if not tickers:
         return results
+
+    # One batched FYERS request up front; the per-ticker calls below then read
+    # the tick table instead of queueing 19 rate-limited requests (~10s → ~0.5s).
+    try:
+        from nse_live import prefetch_quotes
+        prefetch_quotes(tickers)
+    except Exception:
+        pass
 
     def _fetch(ticker: str):
         try:

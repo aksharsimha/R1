@@ -20,7 +20,7 @@ import yfinance as yf
 # ── Optional Streamlit cache — graceful no-op when running outside Streamlit ──
 try:
     import streamlit as st
-    _cache = st.cache_data(ttl=300)
+    _cache = st.cache_data(ttl=900)  # headlines don't change minute to minute
 except Exception:
     def _cache(fn):  # type: ignore[misc]
         return fn
@@ -151,8 +151,22 @@ def get_market_breadth_data() -> dict:
     # NIFTY and SENSEX real-time / yfinance cache
     nifty = {"last": 24834.85, "chg": 0.78, "chg_abs": 192.50}
     sensex = {"last": 81330.56, "chg": 0.81, "chg_abs": 654.35}
+    # Live FYERS index values first (instant, no delay); yfinance below otherwise
     try:
-        if yf:
+        live = _nse.get_realtime_index_quotes()
+    except Exception:
+        live = {}
+    for label, target in (("NIFTY 50", "nifty"), ("SENSEX", "sensex")):
+        q = live.get(label)
+        if q and q.get("last"):
+            prev = q["last"] / (1 + q["chg"] / 100) if q.get("chg") is not None else q["last"]
+            val = {"last": q["last"], "chg": q.get("chg") or 0.0, "chg_abs": q["last"] - prev}
+            if target == "nifty":
+                nifty = val
+            else:
+                sensex = val
+    try:
+        if yf and len(live) < 2:
             n_tick = yf.Ticker("^NSEI").fast_info
             if n_tick and getattr(n_tick, "last_price", None):
                 n_last = float(n_tick.last_price)

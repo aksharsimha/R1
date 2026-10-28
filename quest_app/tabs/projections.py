@@ -11,7 +11,9 @@ from portfolio_ledger import add_asset, remove_asset, update_asset_holdings
 import nse_live as _nse
 
 
-@st.cache_data(ttl=86400, show_spinner="Training the forecast model on 5 years of data…")
+# Saved to disk so a Streamlit restart doesn't retrain (~9s). The forecast
+# date `day` is part of the key, so a new forecast is still trained daily.
+@st.cache_data(persist="disk", show_spinner="Training the forecast model on 5 years of data…")
 def _v2_forecast(holdings, day, bias, sent):
     try:
         import prediction_engine as _pe
