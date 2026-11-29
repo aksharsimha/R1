@@ -11,11 +11,27 @@ import streamlit as st
 import json
 import os
 import firebase_db
+from concurrent.futures import ThreadPoolExecutor
 
-def get_leaderboard_players():
+
+def _fetch_profiles(usernames):
+    """{username: profile dict} fetched in parallel; failures become {}."""
+    def _one(u):
+        try:
+            return firebase_db.get_user_profile(u) or {}
+        except Exception:
+            return {}
+    if not usernames:
+        return {}
+    with ThreadPoolExecutor(max_workers=min(8, len(usernames))) as pool:
+        return dict(zip(usernames, pool.map(_one, usernames)))
+
+
+def get_leaderboard_players(profiles_out=None):
     """
     Fetch all registered users from Firestore / local data and format them
-    for the Leaderboard.
+    for the Leaderboard. Pass a dict as profiles_out to receive the profiles
+    that were fetched, so they don't need fetching again.
     """
     fallback_usernames = [
         ("28ryzo", "RS"),
@@ -90,10 +106,16 @@ def get_leaderboard_players():
                 "streak": 0,
             }
 
+    # Fetch every profile at once (one Firestore round trip each, in parallel)
+    # instead of one after another; callers can reuse them via profiles_out.
+    profiles = _fetch_profiles(list(users_dict.keys()))
+    if profiles_out is not None:
+        profiles_out.update(profiles)
+
     players = []
     for idx, (uname, data) in enumerate(users_dict.items(), start=1):
         try:
-            profile = firebase_db.get_user_profile(uname) or {}
+            profile = profiles.get(uname) or {}
             if profile:
                 data["xp"] = profile.get("total_xp", data.get("xp", 0))
                 if "virtual_balance" in profile:
@@ -1168,16 +1190,21 @@ def build_leaderboard_html(players, active_username, profile_cards=None):
 def _get_cached_leaderboard_payload():
     import quest_app.settings as settings
     import firebase_db
-    players = get_leaderboard_players()
+    profiles = {}
+    players = get_leaderboard_players(profiles_out=profiles)
+
+    def _card(uname):
+        # Each card does its own banner / pro / online lookups; build them in parallel
+        try:
+            return settings.build_discord_profile_card_html(uname, profiles.get(uname) or {})
+        except Exception:
+            return settings.build_discord_profile_card_html(uname, {})
+
+    names = [p.get("username") for p in players if p.get("username")]
     profile_cards = {}
-    for p in players:
-        uname = p.get("username")
-        if uname:
-            try:
-                prof = firebase_db.get_user_profile(uname) or {}
-                profile_cards[uname] = settings.build_discord_profile_card_html(uname, prof)
-            except Exception:
-                profile_cards[uname] = settings.build_discord_profile_card_html(uname, {})
+    if names:
+        with ThreadPoolExecutor(max_workers=min(8, len(names))) as pool:
+            profile_cards = dict(zip(names, pool.map(_card, names)))
     return players, profile_cards
 
 def render(user_info):

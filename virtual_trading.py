@@ -355,9 +355,27 @@ def get_usd_inr() -> float:
     # Keep the last good rate over the hard-coded fallback; don't cache either
     return _fx_cache["rate"] or 83.50
 
+def _us_quote(ticker: str):
+    """(price, previous_close, source) for a US ticker straight from Yahoo.
+
+    nse_live's chain would first try NSE/BSE scrapers for e.g. "AAPL", which
+    all miss and cost ~4-5s per quote before reaching yfinance.
+    """
+    try:
+        fi = yf.Ticker(ticker).fast_info
+        price = float(fi.last_price)
+        prev = float(fi.previous_close) if fi.previous_close else None
+        if price > 0:
+            return price, prev, "yfinance"
+    except Exception:
+        pass
+    return None, None, "historical"
+
+
 @lru_cache(maxsize=512)
 def _get_quote_cached(ticker: str, cache_bucket: int) -> Optional[dict]:
-    price, previous_close, source = get_live_quote(ticker)
+    is_indian = ticker.endswith(".NS") or ticker.endswith(".BO")
+    price, previous_close, source = get_live_quote(ticker) if is_indian else _us_quote(ticker)
     if price is None:
         return None
         
@@ -409,9 +427,13 @@ def _get_events_cached(ticker: str, cache_bucket: int) -> tuple:
         pass
 
     try:
-        earnings = stock.earnings_dates
-        if earnings is not None and not earnings.empty:
-            for event_date in earnings.index[:6]:
+        # Upcoming earnings from Yahoo's calendar endpoint. (earnings_dates
+        # scrapes an HTML page that took anywhere from 0.1s to 20s+ and held
+        # up the whole Virtual Trading page; past quarters are listed below.)
+        cal = stock.calendar
+        upcoming = cal.get("Earnings Date") if isinstance(cal, dict) else None
+        if upcoming:
+            for event_date in list(upcoming)[:2]:
                 try:
                     events.append({
                         "date": event_date.strftime("%d %b %Y"),

@@ -460,7 +460,10 @@ class _LiveSocket:
         if data_ws is None:
             return
         with self._lock:
-            if self._sock is not None and self._token == token:
+            # _token is set as soon as a connect starts (the socket object only
+            # exists once the background thread has built it), so concurrent
+            # callers in the same moment don't each open their own connection.
+            if self._token == token:
                 return
             old = self._sock
             self._token = token
