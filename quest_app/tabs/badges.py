@@ -608,7 +608,7 @@ def _inject_badges_css():
     display: flex;
     flex-direction: column;
     justify-content: space-between;
-    box-shadow: 0 8px 24px -6px rgba(0, 0, 0, 0.45);
+    box-shadow: var(--q-card-shadow);
     transition: transform 0.18s ease, border-color 0.18s ease;
 }
 .qb-stat-card:hover {
@@ -644,7 +644,7 @@ def _inject_badges_css():
     border: 1px solid var(--q-border);
     border-radius: 16px;
     padding: 20px 24px;
-    box-shadow: 0 10px 30px -8px rgba(0, 0, 0, 0.6);
+    box-shadow: var(--q-card-shadow);
     margin-bottom: 1.5rem;
     position: relative;
     overflow: hidden;
@@ -758,7 +758,7 @@ def _inject_badges_css():
 }
 .qb-card.unlocked {
     border-color: var(--q-border-2);
-    box-shadow: 0 8px 24px -6px rgba(0, 0, 0, 0.5);
+    box-shadow: var(--q-card-shadow);
     animation: qb-badge-float 3.4s ease-in-out infinite;
     will-change: transform;
 }
@@ -766,7 +766,7 @@ def _inject_badges_css():
     animation-play-state: paused;
     transform: translateY(-5px) scale(1.035);
     border-color: var(--q-accent);
-    box-shadow: 0 14px 32px -4px rgba(0, 0, 0, 0.65);
+    box-shadow: var(--q-popover-shadow);
     transition: transform 0.28s cubic-bezier(.22,.61,.36,1), border-color 0.22s ease, box-shadow 0.22s ease;
 }
 @keyframes qb-badge-float {
@@ -923,7 +923,7 @@ def _inject_badges_css():
     border: 1px solid var(--q-border-2);
     border-radius: 18px;
     padding: 24px;
-    box-shadow: 0 16px 40px rgba(0, 0, 0, 0.7);
+    box-shadow: var(--q-popover-shadow);
     margin-bottom: 2rem;
     animation: q-fade 0.25s ease-out;
 }

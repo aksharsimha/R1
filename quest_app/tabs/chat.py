@@ -117,7 +117,7 @@ def render(df=None, summary=None, current_assets=None, _user_info=None,
             border-radius: 14px;
             padding: 14px;
             min-height: 610px;
-            box-shadow: 0 18px 45px rgba(0,0,0,.28), inset 0 1px 0 rgba(255,255,255,.04);
+            box-shadow: var(--q-card-shadow);
         }
         .chat-rail {
             background: var(--q-surface-2);
@@ -511,7 +511,7 @@ def render(df=None, summary=None, current_assets=None, _user_info=None,
 
                                 c_p1, c_p2 = st.columns([3, 2])
                                 with c_p1:
-                                    creator_badge = " <span style='font-size:0.68rem;color:#D4A843;background:rgba(212,168,67,0.15);padding:1px 5px;border-radius:4px;'>👑 Admin</span>" if is_creator else ""
+                                    creator_badge = " <span style='font-size:0.68rem;color:var(--q-warn);background:var(--q-warn-weak);padding:1px 5px;border-radius:4px;'>👑 Admin</span>" if is_creator else ""
                                     me_badge = " <span style='font-size:0.68rem;color:var(--q-text-3);'>(You)</span>" if is_me else ""
                                     st.markdown(
                                         f"<div style='line-height:1.3;padding:2px 0;'>"

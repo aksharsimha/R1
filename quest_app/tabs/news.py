@@ -467,8 +467,8 @@ def get_upcoming_corporate_calendar(holding_tickers_tuple=None):
                         "date_str": ed_val.strftime("%b %d, %Y") if hasattr(ed_val, "strftime") else str(ed_val),
                         "raw_date": ed_val.strftime("%Y-%m-%d") if hasattr(ed_val, "strftime") else str(ed_val),
                         "detail": eps_str,
-                        "badge_color": "#818cf8",
-                        "badge_bg": "rgba(99,102,241,0.15)",
+                        "badge_color": "var(--q-accent)",
+                        "badge_bg": "var(--q-accent-weak)",
                         "icon": "📊",
                         "link": f"https://finance.yahoo.com/quote/{sym}/analysis"
                     })
@@ -482,8 +482,8 @@ def get_upcoming_corporate_calendar(holding_tickers_tuple=None):
                         "date_str": div_date.strftime("%b %d, %Y"),
                         "raw_date": div_date.strftime("%Y-%m-%d"),
                         "detail": "Interim/Final Dividend",
-                        "badge_color": "#10b981",
-                        "badge_bg": "rgba(16,185,129,0.15)",
+                        "badge_color": "var(--q-pos)",
+                        "badge_bg": "var(--q-pos-weak)",
                         "icon": "💰",
                         "link": f"https://finance.yahoo.com/quote/{sym}/history"
                     })
@@ -494,12 +494,12 @@ def get_upcoming_corporate_calendar(holding_tickers_tuple=None):
     
     if not events:
         events = [
-            {"ticker": "TCS", "event_type": "Quarterly Results", "date_str": "Oct 08, 2026", "raw_date": "2026-10-08", "detail": "Est. EPS ₹37.93", "badge_color": "#818cf8", "badge_bg": "rgba(99,102,241,0.15)", "icon": "📊", "link": "https://finance.yahoo.com/quote/TCS.NS"},
-            {"ticker": "RELIANCE", "event_type": "Quarterly Results", "date_str": "Oct 16, 2026", "raw_date": "2026-10-16", "detail": "Est. EPS ₹16.34", "badge_color": "#818cf8", "badge_bg": "rgba(99,102,241,0.15)", "icon": "📊", "link": "https://finance.yahoo.com/quote/RELIANCE.NS"},
-            {"ticker": "HDFCBANK", "event_type": "Quarterly Results", "date_str": "Oct 17, 2026", "raw_date": "2026-10-17", "detail": "Est. EPS ₹12.24", "badge_color": "#818cf8", "badge_bg": "rgba(99,102,241,0.15)", "icon": "📊", "link": "https://finance.yahoo.com/quote/HDFCBANK.NS"},
-            {"ticker": "INFY", "event_type": "Quarterly Results", "date_str": "Oct 23, 2026", "raw_date": "2026-10-23", "detail": "Est. EPS ₹19.58", "badge_color": "#818cf8", "badge_bg": "rgba(99,102,241,0.15)", "icon": "📊", "link": "https://finance.yahoo.com/quote/INFY.NS"},
-            {"ticker": "ITC", "event_type": "Quarterly Results", "date_str": "Oct 29, 2026", "raw_date": "2026-10-29", "detail": "Est. EPS ₹3.40", "badge_color": "#818cf8", "badge_bg": "rgba(99,102,241,0.15)", "icon": "📊", "link": "https://finance.yahoo.com/quote/ITC.NS"},
-            {"ticker": "TATASTEEL", "event_type": "Quarterly Results", "date_str": "Nov 11, 2026", "raw_date": "2026-11-11", "detail": "Est. EPS ₹3.84", "badge_color": "#818cf8", "badge_bg": "rgba(99,102,241,0.15)", "icon": "📊", "link": "https://finance.yahoo.com/quote/TATASTEEL.NS"},
+            {"ticker": "TCS", "event_type": "Quarterly Results", "date_str": "Oct 08, 2026", "raw_date": "2026-10-08", "detail": "Est. EPS ₹37.93", "badge_color": "var(--q-accent)", "badge_bg": "var(--q-accent-weak)", "icon": "📊", "link": "https://finance.yahoo.com/quote/TCS.NS"},
+            {"ticker": "RELIANCE", "event_type": "Quarterly Results", "date_str": "Oct 16, 2026", "raw_date": "2026-10-16", "detail": "Est. EPS ₹16.34", "badge_color": "var(--q-accent)", "badge_bg": "var(--q-accent-weak)", "icon": "📊", "link": "https://finance.yahoo.com/quote/RELIANCE.NS"},
+            {"ticker": "HDFCBANK", "event_type": "Quarterly Results", "date_str": "Oct 17, 2026", "raw_date": "2026-10-17", "detail": "Est. EPS ₹12.24", "badge_color": "var(--q-accent)", "badge_bg": "var(--q-accent-weak)", "icon": "📊", "link": "https://finance.yahoo.com/quote/HDFCBANK.NS"},
+            {"ticker": "INFY", "event_type": "Quarterly Results", "date_str": "Oct 23, 2026", "raw_date": "2026-10-23", "detail": "Est. EPS ₹19.58", "badge_color": "var(--q-accent)", "badge_bg": "var(--q-accent-weak)", "icon": "📊", "link": "https://finance.yahoo.com/quote/INFY.NS"},
+            {"ticker": "ITC", "event_type": "Quarterly Results", "date_str": "Oct 29, 2026", "raw_date": "2026-10-29", "detail": "Est. EPS ₹3.40", "badge_color": "var(--q-accent)", "badge_bg": "var(--q-accent-weak)", "icon": "📊", "link": "https://finance.yahoo.com/quote/ITC.NS"},
+            {"ticker": "TATASTEEL", "event_type": "Quarterly Results", "date_str": "Nov 11, 2026", "raw_date": "2026-11-11", "detail": "Est. EPS ₹3.84", "badge_color": "var(--q-accent)", "badge_bg": "var(--q-accent-weak)", "icon": "📊", "link": "https://finance.yahoo.com/quote/TATASTEEL.NS"},
         ]
     return events
 
@@ -609,7 +609,7 @@ def render(df=None, summary=None, current_assets=None, _user_info=None,
     padding: 16px 18px 14px;
     position: relative;
     overflow: hidden;
-    box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+    box-shadow: var(--q-card-shadow);
     transition: transform 0.2s, border-color 0.2s;
 }
 .q-kpi-card:hover {
@@ -660,7 +660,7 @@ def render(df=None, summary=None, current_assets=None, _user_info=None,
     border: 1px solid var(--q-border);
     border-radius: 16px;
     padding: 18px 20px;
-    box-shadow: 0 16px 36px rgba(0,0,0,0.22);
+    box-shadow: var(--q-card-shadow);
     margin-bottom: 14px;
 }
 

@@ -28,7 +28,7 @@ def _render_css():
     .vt-eyebrow { color: var(--q-pos); font-size: .72rem; font-weight: 800; letter-spacing: .16em; text-transform: uppercase; }
     .vt-hero h1 { margin: 5px 0 3px; color: var(--q-text); font-size: 2.2rem; letter-spacing: -.04em; }
     .vt-hero p { margin: 0; color: var(--q-text-3); font-size: 1rem; }
-    .vt-card { background: var(--q-surface); border: 1px solid var(--q-border); border-radius: 10px; padding: 20px; box-shadow: 0 14px 32px rgba(0, 0, 0, .2), inset 0 1px 0 rgba(255,255,255,.04); }
+    .vt-card { background: var(--q-surface); border: 1px solid var(--q-border); border-radius: 10px; padding: 20px; box-shadow: var(--q-card-shadow); }
     .vt-wallet { border-color: var(--q-pos); background: var(--q-surface-2); }
     .vt-label { color: var(--q-text-2); font-size: .72rem; font-weight: 700; letter-spacing: .1em; text-transform: uppercase; }
     .vt-big { color: var(--q-text); font-size: 2.2rem; font-weight: 800; margin: 7px 0; }
@@ -36,7 +36,7 @@ def _render_css():
     .vt-kpi { min-height: 105px; }
     .vt-kpi-value { color: var(--q-text); font-size: 1.28rem; font-weight: 750; margin-top: 9px; }
     .vt-section { color: var(--q-text); font-size: 1.2rem; font-weight: 750; margin: 25px 0 11px; }
-    .vt-stock { background: var(--q-surface-2); border: 1px solid var(--q-border); border-radius: 10px; padding: 13px; min-height: 90px; box-shadow: inset 0 1px 0 rgba(255,255,255,.035); }
+    .vt-stock { background: var(--q-surface-2); border: 1px solid var(--q-border); border-radius: 10px; padding: 13px; min-height: 90px; box-shadow: var(--q-card-shadow); }
     .vt-stock strong { color: var(--q-text); display: block; font-size: 1rem; }
     .vt-stock span { color: var(--q-text-2); font-size: .8rem; }
     .vt-logo { width: 32px; height: 32px; border-radius: 50%; object-fit: contain; background: #ffffff; vertical-align: middle; margin-right: 8px; padding: 2px; box-shadow: 0 2px 4px rgba(0,0,0,0.25); }
@@ -45,7 +45,7 @@ def _render_css():
     .vt-sentiment strong { display: block; font-size: 1.18rem; margin: 5px 0 10px; }
     .vt-sentiment-track { position: relative; display: flex; gap: 4px; align-items: center; height: 34px; border-radius: 5px; background: linear-gradient(90deg, #ef4444 0%, #fb7185 30%, #fbbf24 50%, #34d399 70%, #16a34a 100%); }
     .vt-sentiment-track i { display: block; flex: 1; height: 27px; border-radius: 5px; background: transparent; }
-    .vt-sentiment-track b { position: absolute; bottom: -6px; width: 0; height: 0; transform: translateX(-50%); border-left: 8px solid transparent; border-right: 8px solid transparent; border-bottom: 12px solid var(--q-text); filter: drop-shadow(0 0 4px rgba(255,255,255,.35)); }
+    .vt-sentiment-track b { position: absolute; bottom: -6px; width: 0; height: 0; transform: translateX(-50%); border-left: 8px solid transparent; border-right: 8px solid transparent; border-bottom: 12px solid var(--q-text); filter: drop-shadow(0 1px 2px rgba(0,0,0,0.2)); }
     .vt-sentiment-legend { display: flex; justify-content: space-between; color: var(--q-text-3); font-size: .72rem; margin-top: 8px; }
     .vt-event { display: grid; grid-template-columns: 78px 26px 1fr auto; align-items: center; gap: 8px; padding: 7px 10px; margin-bottom: 5px; background: var(--q-surface-2); border: 1px solid var(--q-border); border-radius: 11px; }
     .vt-event-date { color: var(--q-text-3); font-size: .68rem; }
@@ -165,8 +165,11 @@ def _render_chart(symbol, quote):
     if not points:
         st.warning("Market history is temporarily unavailable from Yahoo Finance.")
     else:
-        fig = go.Figure(go.Scatter(x=[point["time"] for point in points], y=[point["price"] for point in points], mode="lines", line={"color": "#a78bfa", "width": 2.5}, fill="tozeroy", fillcolor="rgba(167,139,250,.08)", hovertemplate="%{x}<br>₹%{y:,.2f}<extra></extra>"))
-        fig.update_layout(height=310, margin={"l": 0, "r": 0, "t": 12, "b": 0}, paper_bgcolor="rgba(0,0,0,0)", plot_bgcolor="rgba(0,0,0,0)", xaxis={"showgrid": False, "nticks": 5}, yaxis={"showgrid": True, "gridcolor": "rgba(148,163,184,.1)", "tickprefix": "₹"}, hovermode="x unified")
+        import ui_theme
+        _pal = ui_theme.palette()
+        fig = go.Figure(go.Scatter(x=[point["time"] for point in points], y=[point["price"] for point in points], mode="lines", line={"color": _pal["accent"], "width": 2.5}, fill="tozeroy", fillcolor=_pal["accent_weak"], hovertemplate="%{x}<br>₹%{y:,.2f}<extra></extra>"))
+        fig.update_layout(height=310, margin={"l": 0, "r": 0, "t": 12, "b": 0}, xaxis={"showgrid": False, "nticks": 5}, yaxis={"showgrid": True, "tickprefix": "₹"}, hovermode="x unified")
+        ui_theme.style_fig(fig)
         st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
         _render_sentiment(points)
     st.markdown("</div>", unsafe_allow_html=True)
@@ -415,7 +418,9 @@ def render(user_info, user_data_dir=None):
                 for label, value in zip(labels, values)
             ]
             fig = go.Figure(go.Pie(labels=legend_labels, values=values, hole=.62, textinfo="none", marker={"colors": ["#a78bfa", "#60a5fa", "#34d399", "#fbbf24", "#fb7185"]}))
-            fig.update_layout(height=290, margin={"l": 0, "r": 0, "t": 0, "b": 20}, paper_bgcolor="rgba(0,0,0,0)", showlegend=True, legend={"font": {"color": "#cbd5e1"}})
+            fig.update_layout(height=290, margin={"l": 0, "r": 0, "t": 0, "b": 20}, paper_bgcolor="rgba(0,0,0,0)", showlegend=True)
+            import ui_theme
+            ui_theme.style_fig(fig)
             st.plotly_chart(fig, use_container_width=True, config={"displayModeBar": False})
         else:
             st.info("Buy your first stock to see allocation.")

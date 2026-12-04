@@ -32,6 +32,12 @@ sync_cookies_to_browser()
 # ══════════════════════════════════════════════════════════════════════════════
 firebase_db.init_firebase()
 
+# ── Theme & design system (initialized once before auth/login) ──
+import ui_theme
+ui_theme.init_theme()
+ui_theme.apply_plotly_theme()
+st.markdown(ui_theme.css(), unsafe_allow_html=True)
+
 # ══════════════════════════════════════════════════════════════════════════════
 # Authentication Gate — must come BEFORE any dashboard code
 # ══════════════════════════════════════════════════════════════════════════════
@@ -95,27 +101,8 @@ if _new_sip > 0:
 # Re-import HOLDINGS_FILE after redirection so it points to user's directory
 from portfolio_ledger import HOLDINGS_FILE
 
-import plotly.io as pio
-import plotly.graph_objects as go
-pio.templates["custom_neon"] = go.layout.Template(
-    layout=go.Layout(
-        plot_bgcolor="rgba(0,0,0,0)",
-        paper_bgcolor="rgba(0,0,0,0)",
-        font=dict(family="Inter", color="#94a3b8"),
-        xaxis=dict(showgrid=False, zeroline=False),
-        yaxis=dict(showgrid=True, gridcolor="rgba(255,255,255,0.06)", zeroline=False),
-        colorway=['#38bdf8', '#a78bfa', '#34d399', '#fb923c', '#f472b6', '#facc15', '#60a5fa', '#4ade80', '#f87171', '#e879f9']
-    )
-)
-pio.templates.default = "custom_neon"
-
 if "show_risk_breakdown" not in st.session_state:
     st.session_state.show_risk_breakdown = False
-
-# ── Theme & design system (see ui_theme.py) ──
-import ui_theme
-ui_theme.init_theme()
-st.markdown(ui_theme.css(), unsafe_allow_html=True)
 
 if st.session_state.get("just_logged_in"):
     st.session_state.just_logged_in = False
@@ -205,7 +192,7 @@ def _show_sidebar_profile_dialog(username: str):
 
 def _render_profile_card(placeholder, user_info, username, avatar_markup, p_growth):
     _g_val = p_growth.get("growth_abs", 0) if isinstance(p_growth, dict) else 0
-    _g_color = "#34d399" if _g_val >= 0 else "#f87171"
+    _g_color = "var(--q-pos)" if _g_val >= 0 else "var(--q-neg)"
     _g_sign = "+" if _g_val >= 0 else ""
     _disp_name = user_info.get("display_name", username) or username
     placeholder.markdown(f"""
@@ -248,12 +235,20 @@ with _profile_wrap:
 # Raw anchors cause a full page navigation → session is lost → user lands on login.
 # st.button() triggers a server-side rerun so the session is preserved.
 st.sidebar.markdown('<div class="quest-icon-btn-row">', unsafe_allow_html=True)
-if st.sidebar.button("⚙  Settings", key="sidebar_settings_btn", help="Open settings", use_container_width=True):
-    _ws = st.query_params.get("workspace", "professional")
-    st.session_state[f"nav_section_{_ws}_{_username}"] = None
-    st.session_state.nav_section = "⚙  Settings"
-    st.query_params["page"] = "Settings"
-    st.rerun()
+_c_set, _c_thm = st.sidebar.columns(2)
+with _c_set:
+    if st.button("⚙  Settings", key="sidebar_settings_btn", help="Open settings", use_container_width=True):
+        _ws = st.query_params.get("workspace", "professional")
+        st.session_state[f"nav_section_{_ws}_{_username}"] = None
+        st.session_state.nav_section = "⚙  Settings"
+        st.query_params["page"] = "Settings"
+        st.rerun()
+with _c_thm:
+    _is_dark = ui_theme.is_dark_mode()
+    _thm_lbl = "☀️ Light" if _is_dark else "🌙 Dark"
+    if st.button(_thm_lbl, key="sidebar_theme_btn", help="Switch between Light and Dark mode", use_container_width=True):
+        ui_theme.toggle_theme_mode()
+        st.rerun()
 st.sidebar.markdown('</div>', unsafe_allow_html=True)
 
 # FEATURE A: Update Profile Card with Growth Stat early (so it shows on all tabs)
@@ -289,7 +284,7 @@ if _username == "demo_guest":
     # Quarantine the demo user: NO account switcher allowed.
     st.sidebar.markdown(
         f"""
-        <div style='padding: 10px 14px; background: rgba(255,255,255,0.05); border-radius: 8px; border: 1px solid rgba(255,255,255,0.1); margin-bottom: 1rem;'>
+        <div style='padding: 10px 14px; background: var(--q-surface-2); border-radius: 8px; border: 1px solid var(--q-border); margin-bottom: 1rem;'>
             <div style='font-size: 0.9rem; font-weight: 600; color: var(--q-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;'>{_user_info.get('display_name', 'Demo User')}</div>
             <div style='font-size: 0.75rem; color: var(--q-text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis;'>@{_username}</div>
         </div>

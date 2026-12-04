@@ -37,7 +37,7 @@ def render(df=None, summary=None, current_assets=None, _user_info=None,
         st.markdown("---")
         st.markdown("### SECTION 1 — QR Decomposition")
         st.markdown("##### QR Decomposition — Return Matrix Factorisation")
-        st.markdown("<p style='font-family: \"JetBrains Mono\", Courier, monospace; font-size: 1.2rem; font-weight: 600; color: #38bdf8;'>A = QR  <span style='color: #94a3b8; font-size: 1rem; font-weight: 400;'>(where Q is orthogonal (QᵀQ = I) and R is upper triangular)</span></p>", unsafe_allow_html=True)
+        st.markdown("<p style='font-family: \"JetBrains Mono\", Courier, monospace; font-size: 1.2rem; font-weight: 600; color: var(--q-accent);'>A = QR  <span style='color: var(--q-text-3); font-size: 1rem; font-weight: 400;'>(where Q is orthogonal (QᵀQ = I) and R is upper triangular)</span></p>", unsafe_allow_html=True)
         st.markdown("We apply QR decomposition to the asset returns matrix A (rows = time periods, columns = assets). This separates the returns into an orthogonal basis Q and an upper triangular matrix R. The QR algorithm is also the numerical method used to extract eigenvalues in the next section.")
 
         # Compute QR
@@ -67,7 +67,7 @@ def render(df=None, summary=None, current_assets=None, _user_info=None,
         st.markdown("---")
         st.markdown("### SECTION 2 — Eigenvalue Extraction")
         st.markdown("##### Eigenvalue Analysis — Covariance Matrix Decomposition")
-        st.markdown("<p style='font-family: \"JetBrains Mono\", Courier, monospace; font-size: 1.2rem; font-weight: 600; color: #ff4d6d;'>det(Σ - λI) = 0</p>", unsafe_allow_html=True)
+        st.markdown("<p style='font-family: \"JetBrains Mono\", Courier, monospace; font-size: 1.2rem; font-weight: 600; color: var(--q-neg);'>det(Σ - λI) = 0</p>", unsafe_allow_html=True)
         st.markdown("We compute the covariance matrix Σ from the asset returns, then solve the characteristic equation to find eigenvalues λ. Each eigenvalue represents the variance explained by one independent 'factor' driving the portfolio.")
 
         cov_matrix = returns_df.cov().values
@@ -103,7 +103,7 @@ def render(df=None, summary=None, current_assets=None, _user_info=None,
         st.markdown("---")
         st.markdown("### SECTION 3 — Factor Return Attribution")
         st.markdown("##### Factor Attribution — Systematic vs Idiosyncratic Returns")
-        st.markdown("<p style='font-family: \"JetBrains Mono\", Courier, monospace; font-size: 1.2rem; font-weight: 600; color: #00ff87;'>Rᵢ = βᵢ · Rₘ + αᵢ + εᵢ</p>", unsafe_allow_html=True)
+        st.markdown("<p style='font-family: \"JetBrains Mono\", Courier, monospace; font-size: 1.2rem; font-weight: 600; color: var(--q-pos);'>Rᵢ = βᵢ · Rₘ + αᵢ + εᵢ</p>", unsafe_allow_html=True)
         st.markdown("Where: Rᵢ = return of asset i, Rₘ = market return (portfolio average), βᵢ = systematic risk coefficient (derived via QR-based least squares), αᵢ = idiosyncratic return, εᵢ = residual error")
 
         market_return = returns_df.mean(axis=1).values.reshape(-1, 1)
@@ -131,13 +131,14 @@ def render(df=None, summary=None, current_assets=None, _user_info=None,
 
         beta_df = pd.DataFrame(beta_data)
 
+        _pal = ui_theme.palette()
         fig_beta = go.Figure()
         fig_beta.add_trace(go.Bar(
             y=beta_df["Asset"],
             x=beta_df["Systematic %"],
             name='Systematic (Market)',
             orientation='h',
-            marker=dict(color='#38bdf8'),
+            marker=dict(color=_pal['accent']),
             text=beta_df["Systematic %"].apply(lambda x: f"{x:.1f}%"),
             textposition='inside'
         ))
@@ -146,15 +147,12 @@ def render(df=None, summary=None, current_assets=None, _user_info=None,
             x=beta_df["Idiosyncratic %"],
             name='Idiosyncratic (Unique)',
             orientation='h',
-            marker=dict(color='#00ff87'),
+            marker=dict(color=_pal['pos']),
             text=beta_df["Idiosyncratic %"].apply(lambda x: f"{x:.1f}%"),
             textposition='inside'
         ))
         fig_beta.update_layout(
             barmode='stack',
-            plot_bgcolor="rgba(0,0,0,0)",
-            paper_bgcolor="rgba(0,0,0,0)",
-            font=dict(family="Inter", color="#94a3b8"),
             margin=dict(t=10, b=0, l=0, r=0),
             xaxis=dict(showgrid=False),
             yaxis=dict(showgrid=False)

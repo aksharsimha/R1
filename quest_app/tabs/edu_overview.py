@@ -211,7 +211,7 @@ def _render_ad_banner(slot_id: str):
         # Render clickable banner image
         st.markdown(
             f'<div style="width:100%;margin-bottom:4px;border-radius:12px;overflow:hidden;'
-            f'border:1px solid rgba(112,126,171,0.24);background:rgba(20,24,36,0.6);">'
+            f'border:1px solid var(--q-border);background:var(--q-surface-2);">'
             f'<a href="{_click_url}" target="_blank" rel="noopener noreferrer" style="display:block;">'
             f'<img src="{_image_url}" alt="{_alt}" style="{img_style}">'
             f'</a></div>',
@@ -346,7 +346,7 @@ def render_dashboard(user_info):
     border-radius: 16px;
     padding: 24px;
     margin-bottom: 24px;
-    box-shadow: 0 16px 36px rgba(0, 0, 0, 0.35);
+    box-shadow: var(--q-card-shadow);
     position: relative;
     overflow: hidden;
 }
@@ -377,7 +377,7 @@ def render_dashboard(user_info):
     border: 1px solid var(--q-border);
     border-radius: 16px;
     padding: 22px;
-    box-shadow: 0 16px 36px rgba(0,0,0,0.25);
+    box-shadow: var(--q-card-shadow);
     margin-bottom: 24px;
 }
 .edu-port-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 12px; }
@@ -999,7 +999,7 @@ def render_test_failed(user_info):
     <h1 style="font-size: 2.3rem; font-weight: 900; color: var(--q-text); margin: 0 0 8px 0;">Not Quite There Yet</h1>
     <p style="font-size: 1.15rem; color: var(--q-text-2); margin-bottom: 6px;">{vid_title}</p>
     <div style="display: inline-flex; gap: 12px; align-items: center; margin-bottom: 16px;">
-        <span style="background: var(--q-neg); color: white; padding: 6px 14px; border-radius: 8px; font-size: 1.2rem; font-weight: 900;">{score:.0f}%</span>
+        <span style="background: var(--q-neg); color: var(--q-primary-btn-text); padding: 6px 14px; border-radius: 8px; font-size: 1.2rem; font-weight: 900;">{score:.0f}%</span>
         <span style="color: var(--q-text-3); font-size: 1rem;">You needed <strong style="color:var(--q-warn);">85%</strong> to pass</span>
     </div>
     <p style="font-size: 1rem; color: var(--q-text-2); margin: 0;">You answered {count} out of {total} correctly. Review your mistakes below and try again — you've got this! 💪</p>
@@ -1039,7 +1039,7 @@ def render_review(user_info):
     st.markdown(textwrap.dedent(f"""
 <div style="margin-bottom: 24px;">
 <div style="display:flex;align-items:center;gap:12px;margin-bottom:8px;">
-    <span style="background:{result_color};color:white;padding:4px 12px;border-radius:6px;font-size:0.78rem;font-weight:800;text-transform:uppercase;">{result_label} — {score:.0f}%</span>
+    <span style="background:{result_color};color:var(--q-primary-btn-text);padding:4px 12px;border-radius:6px;font-size:0.78rem;font-weight:800;text-transform:uppercase;">{result_label} — {score:.0f}%</span>
     <span style="font-size:0.9rem;color:var(--q-text-3);">{count}/{total} Correct</span>
 </div>
 <h1 style="font-size:2rem;font-weight:800;color:var(--q-text);margin:0 0 6px 0;">📖 {vid_title} — Answer Review</h1>

@@ -121,7 +121,7 @@ PAGE_CSS = """
 .td-hero h1 { margin:0 0 8px; font-size:36px; letter-spacing:-1.5px; color:var(--q-text); }
 .td-sub { font-size:14px; color:var(--q-text-2); line-height:1.65; max-width:700px; }
 .td-reward { white-space:nowrap; background:var(--q-warn-weak); border:1px solid var(--q-warn); color:var(--q-warn); border-radius:11px; padding:10px 14px; font-size:11px; font-weight:800; }
-.td-case { max-width:1120px; margin:auto; background:var(--q-surface); border:1px solid var(--q-border); border-radius:18px; overflow:hidden; box-shadow:0 25px 70px rgba(0,0,0,0.45); }
+.td-case { max-width:1120px; margin:auto; background:var(--q-surface); border:1px solid var(--q-border); border-radius:18px; overflow:hidden; box-shadow:var(--q-popover-shadow); }
 .td-case-top { padding:21px 25px; border-bottom:1px solid var(--q-border); display:flex; justify-content:space-between; gap:20px; }
 .td-case-id { font-size:10px; color:var(--q-text-3); letter-spacing:1px; }
 .td-case-title { font-size:21px; font-weight:800; margin-top:5px; color:var(--q-text); }
@@ -141,7 +141,7 @@ PAGE_CSS = """
 .td-why { padding:10px 12px; border-radius:9px; border:1px solid var(--q-border); background:var(--q-surface-2); font-size:10px; line-height:1.55; color:var(--q-text-2); margin-bottom:7px; }
 .td-why.good { border-color:var(--q-pos); }
 .td-why.bad { border-color:var(--q-neg); }
-.td-summary { max-width:1120px; margin:auto; background:var(--q-surface); border:1px solid var(--q-border); border-radius:18px; box-shadow:0 25px 70px rgba(0,0,0,0.45); padding:55px 30px; text-align:center; color:var(--q-text); }
+.td-summary { max-width:1120px; margin:auto; background:var(--q-surface); border:1px solid var(--q-border); border-radius:18px; box-shadow:var(--q-popover-shadow); padding:55px 30px; text-align:center; color:var(--q-text); }
 .td-summary h2 { font-size:27px; margin:0 0 7px; color:var(--q-text); }
 .td-summary p { color:var(--q-text-2); font-size:12px; line-height:1.6; }
 .td-score { display:inline-flex; gap:18px; margin:18px 0; padding:13px 18px; background:var(--q-surface-2); border:1px solid var(--q-border); border-radius:12px; }
@@ -300,7 +300,7 @@ def _render_closed_board(prog: dict):
 <div><small style="display:block; font-size:9px; color:var(--q-text-3);">VIRTUAL BALANCE</small><strong style="font-size:14px; color:var(--q-text);">₹{wallet_bal:,.0f}</strong></div>
 </div>
 </div>
-<div style="max-width:1120px; margin:40px auto 0; background:var(--q-surface); border:1px solid var(--q-border); border-radius:18px; box-shadow:0 25px 70px rgba(0,0,0,0.45); padding:50px 30px; text-align:center; color:var(--q-text);">
+<div style="max-width:1120px; margin:40px auto 0; background:var(--q-surface); border:1px solid var(--q-border); border-radius:18px; box-shadow:var(--q-popover-shadow); padding:50px 30px; text-align:center; color:var(--q-text);">
 <div style="font-size:48px; margin-bottom:16px;">🔒</div>
 <h2 style="font-size:24px; margin:0 0 10px; color:var(--q-text);">Case board closed</h2>
 <p style="color:var(--q-text-2); font-size:13px; line-height:1.7; max-width:520px; margin:0 auto 28px;">You've already completed this investigation. Your run is on the record — no new graded attempts are available.</p>
@@ -507,23 +507,23 @@ def _render_closed_board(prog: dict):
     wallet_bal = prog.get("virtual_balance", 0.0)
     st.markdown(f"""
 <div style="display:flex; justify-content:space-between; align-items:center; max-width:1120px; margin:auto;">
-<div style="font-size:12px; color:#6e7b8c;">Tax Detective <span>›</span> <b style="color:#c1cad5;">Case Files</b></div>
-<div style="display:flex; align-items:center; gap:9px; background:#121820; border:1px solid #29323e; border-radius:12px; padding:8px 13px;">
-<div style="width:28px; height:28px; border-radius:8px; background:#18392f; color:#42d995; display:grid; place-items:center; font-weight:800;">₹</div>
-<div><small style="display:block; font-size:9px; color:#718093;">VIRTUAL BALANCE</small><strong style="font-size:14px; color:#f4f7fb;">₹{wallet_bal:,.0f}</strong></div>
+<div style="font-size:12px; color:var(--q-text-3);">Tax Detective <span>›</span> <b style="color:var(--q-text);">Case Files</b></div>
+<div style="display:flex; align-items:center; gap:9px; background:var(--q-surface-2); border:1px solid var(--q-border); border-radius:12px; padding:8px 13px;">
+<div style="width:28px; height:28px; border-radius:8px; background:var(--q-pos-weak); color:var(--q-pos); display:grid; place-items:center; font-weight:800;">₹</div>
+<div><small style="display:block; font-size:9px; color:var(--q-text-3);">VIRTUAL BALANCE</small><strong style="font-size:14px; color:var(--q-text);">₹{wallet_bal:,.0f}</strong></div>
 </div>
 </div>
-<div style="max-width:1120px; margin:40px auto 0; background:#11171e; border:1px solid #2a333d; border-radius:18px; box-shadow:0 25px 70px #0007; padding:50px 30px; text-align:center; color:#f4f7fb;">
+<div style="max-width:1120px; margin:40px auto 0; background:var(--q-surface); border:1px solid var(--q-border); border-radius:18px; box-shadow:var(--q-popover-shadow); padding:50px 30px; text-align:center; color:var(--q-text);">
 <div style="font-size:48px; margin-bottom:16px;">🔒</div>
-<h2 style="font-size:24px; margin:0 0 10px; color:#f4f7fb;">Case board closed</h2>
-<p style="color:#8995a5; font-size:13px; line-height:1.7; max-width:520px; margin:0 auto 28px;">You've already completed this investigation. Your run is on the record — no new graded attempts are available.</p>
-<div style="display:inline-block; margin:0 auto 28px; padding:18px 24px; background:#0b1015; border:1px solid #28313b; border-radius:12px;">
-<div style="font-size:9px; color:#647184; letter-spacing:1px; text-transform:uppercase; margin-bottom:6px;">Investigation status</div>
-<div style="font-size:15px; font-weight:800; color:#42d995;">✓ Completed</div>
+<h2 style="font-size:24px; margin:0 0 10px; color:var(--q-text);">Case board closed</h2>
+<p style="color:var(--q-text-2); font-size:13px; line-height:1.7; max-width:520px; margin:0 auto 28px;">You've already completed this investigation. Your run is on the record — no new graded attempts are available.</p>
+<div style="display:inline-block; margin:0 auto 28px; padding:18px 24px; background:var(--q-surface-2); border:1px solid var(--q-border); border-radius:12px;">
+<div style="font-size:9px; color:var(--q-text-3); letter-spacing:1px; text-transform:uppercase; margin-bottom:6px;">Investigation status</div>
+<div style="font-size:15px; font-weight:800; color:var(--q-pos);">✓ Completed</div>
 </div>
-<div style="margin:0 auto 28px; max-width:560px; padding:18px; border:1px dashed #35404c; border-radius:12px; background:#0d1218;">
-<b style="color:#c8d0db;">🔒 New cases are coming soon</b>
-<p style="margin:8px 0 0; font-size:11px; color:#748092; line-height:1.6;">New tax scenarios, trickier clues and fresh investigations will be added to the Tax Detective case board. Check back later to take on the next set of cases.</p>
+<div style="margin:0 auto 28px; max-width:560px; padding:18px; border:1px dashed var(--q-border-2); border-radius:12px; background:var(--q-surface-2);">
+<b style="color:var(--q-text);">🔒 New cases are coming soon</b>
+<p style="margin:8px 0 0; font-size:11px; color:var(--q-text-3); line-height:1.6;">New tax scenarios, trickier clues and fresh investigations will be added to the Tax Detective case board. Check back later to take on the next set of cases.</p>
 </div>
 </div>
 """, unsafe_allow_html=True)
@@ -533,7 +533,7 @@ def _render_closed_board(prog: dict):
     col_l, col_c, col_r = st.columns([1.5, 1, 1.5])
     with col_c:
         st.markdown(
-            "<div style='text-align:center; font-size:10px; color:#6b5e8a; margin-bottom:6px;'>"
+            "<div style='text-align:center; font-size:10px; color:var(--q-text-3); margin-bottom:6px;'>"
             "Want to review the cases?</div>",
             unsafe_allow_html=True
         )
@@ -565,7 +565,7 @@ def _render_completed_summary(attempt: dict, prog: dict):
 <p>{sub}</p>
 <div class="td-score"><strong>{attempt['correct_count']}/4</strong><span>cases solved correctly</span></div>
 <div class="{claim_class}">{claim_text}</div>
-<div class="td-coming"><b>🔒 More cases are coming soon</b><p style="margin:6px 0 0; font-size:10px; color:#748092;">New tax scenarios, trickier clues and fresh investigations will be added to the Tax Detective case board.</p></div>
+<div class="td-coming"><b>🔒 More cases are coming soon</b><p style="margin:6px 0 0; font-size:10px; color:var(--q-text-3);">New tax scenarios, trickier clues and fresh investigations will be added to the Tax Detective case board.</p></div>
 </div>
 """, unsafe_allow_html=True)
     # No "Play again" button — next render() will show the closed-board screen.
@@ -666,12 +666,12 @@ def render(user_info: dict):
         for i, choice in enumerate(case["choices"]):
             with cols[i]:
                 st.markdown(
-                    f"<div style='font-size:10px; font-weight:800; color:#697789; margin-bottom:4px;'>OPTION {chr(65+i)}</div>",
+                    f"<div style='font-size:10px; font-weight:800; color:var(--q-text-3); margin-bottom:4px;'>OPTION {chr(65+i)}</div>",
                     unsafe_allow_html=True
                 )
                 st.markdown(
-                    f"<b style='font-size:14px; display:block; margin-bottom:5px; color:#edf1f6;'>{choice['t']}</b>"
-                    f"<span style='font-size:11px; color:#8d98a7;'>{choice['d']}</span>",
+                    f"<b style='font-size:14px; display:block; margin-bottom:5px; color:var(--q-text);'>{choice['t']}</b>"
+                    f"<span style='font-size:11px; color:var(--q-text-2);'>{choice['d']}</span>",
                     unsafe_allow_html=True
                 )
                 if st.button("Select Option " + chr(65+i), key=f"btn_{current_case_idx}_{i}", use_container_width=True):

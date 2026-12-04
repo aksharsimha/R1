@@ -575,7 +575,7 @@ def _render_section(selected: str, username: str, user_info: dict, profile: dict
                 f"""
                 <div style="text-align:center;padding:6px 0 14px;">
                     <div style="font-size:2.2rem;margin-bottom:4px;">👑</div>
-                    <h3 style="margin:0 0 6px;color:#D4A843;font-weight:700;">Extend Premium Subscription</h3>
+                    <h3 style="margin:0 0 6px;color:var(--q-warn);font-weight:700;">Extend Premium Subscription</h3>
                     <p style="font-size:0.86rem;color:var(--q-text-2);margin:0;line-height:1.4;">
                         Extend your active <strong>QUEST Premium</strong> membership by an additional <strong>30 Days</strong>.
                     </p>
@@ -591,7 +591,7 @@ def _render_section(selected: str, username: str, user_info: dict, profile: dict
                     </div>
                     <div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;font-size:0.86rem;border-top:1px solid var(--q-border, rgba(255,255,255,0.08));margin-top:6px;padding-top:6px;">
                         <span style="color:var(--q-text-2);">Cost</span>
-                        <span style="font-weight:700;color:#fbbf24;">🪙 1,000 Quest Coins</span>
+                        <span style="font-weight:700;color:var(--q-warn);">🪙 1,000 Quest Coins</span>
                     </div>
                     <div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;font-size:0.86rem;">
                         <span style="color:var(--q-text-2);">Current Coin Balance</span>
@@ -599,7 +599,7 @@ def _render_section(selected: str, username: str, user_info: dict, profile: dict
                     </div>
                     <div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;font-size:0.86rem;border-top:1px dashed var(--q-border, rgba(255,255,255,0.08));margin-top:6px;padding-top:6px;">
                         <span style="color:var(--q-text-2);">Balance After Payment</span>
-                        <span style="font-weight:700;color:{"#22c55e" if user_coins >= 1000 else "#ef4444"};">🪙 {max(0, user_coins - 1000):,}</span>
+                        <span style="font-weight:700;color:{"var(--q-pos)" if user_coins >= 1000 else "var(--q-neg)"};">🪙 {max(0, user_coins - 1000):,}</span>
                     </div>
                 </div>
                 """,
@@ -644,7 +644,7 @@ def _render_section(selected: str, username: str, user_info: dict, profile: dict
                 f"""
                 <div style="text-align:center;padding:6px 0 14px;">
                     <div style="font-size:2.2rem;margin-bottom:4px;">✨</div>
-                    <h3 style="margin:0 0 6px;color:#D4A843;font-weight:700;">Upgrade to QUEST Premium</h3>
+                    <h3 style="margin:0 0 6px;color:var(--q-warn);font-weight:700;">Upgrade to QUEST Premium</h3>
                     <p style="font-size:0.86rem;color:var(--q-text-2);margin:0;line-height:1.4;">
                         Unlock custom image/GIF banners, glowing animations, themes, and the PRO badge for <strong>30 Days</strong>.
                     </p>
@@ -656,7 +656,7 @@ def _render_section(selected: str, username: str, user_info: dict, profile: dict
                     </div>
                     <div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;font-size:0.86rem;">
                         <span style="color:var(--q-text-2);">Cost</span>
-                        <span style="font-weight:700;color:#fbbf24;">🪙 1,000 Quest Coins</span>
+                        <span style="font-weight:700;color:var(--q-warn);">🪙 1,000 Quest Coins</span>
                     </div>
                     <div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;font-size:0.86rem;border-top:1px solid var(--q-border, rgba(255,255,255,0.08));margin-top:6px;padding-top:6px;">
                         <span style="color:var(--q-text-2);">Current Coin Balance</span>
@@ -664,7 +664,7 @@ def _render_section(selected: str, username: str, user_info: dict, profile: dict
                     </div>
                     <div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;font-size:0.86rem;border-top:1px dashed var(--q-border, rgba(255,255,255,0.08));margin-top:6px;padding-top:6px;">
                         <span style="color:var(--q-text-2);">Balance After Payment</span>
-                        <span style="font-weight:700;color:{"#22c55e" if user_coins >= 1000 else "#ef4444"};">🪙 {max(0, user_coins - 1000):,}</span>
+                        <span style="font-weight:700;color:{"var(--q-pos)" if user_coins >= 1000 else "var(--q-neg)"};">🪙 {max(0, user_coins - 1000):,}</span>
                     </div>
                 </div>
                 """,
@@ -718,24 +718,24 @@ def _render_section(selected: str, username: str, user_info: dict, profile: dict
                 st.markdown(
                     '<div style="font-size:0.95rem;font-weight:700;color:var(--q-text);margin-bottom:6px;display:flex;align-items:center;justify-content:space-between;">'
                     '<span>Membership Tier</span>'
-                    f'<span style="font-size:0.75rem;font-weight:700;color:#D4A843;background:rgba(212,168,67,0.15);padding:3px 10px;border-radius:12px;border:1px solid #D4A84355;">👑 PREMIUM • ACTIVE</span>'
+                    f'<span style="font-size:0.75rem;font-weight:700;color:var(--q-warn);background:var(--q-warn-weak);padding:3px 10px;border-radius:12px;border:1px solid var(--q-warn);">👑 PREMIUM • ACTIVE</span>'
                     '</div>',
                     unsafe_allow_html=True,
                 )
 
                 st.markdown(
                     f"""
-                    <div style="background:rgba(212,168,67,0.08);border:1px solid rgba(212,168,67,0.3);border-radius:12px;padding:12px 14px;margin-bottom:12px;">
+                    <div style="background:var(--q-warn-weak);border:1px solid var(--q-warn);border-radius:12px;padding:12px 14px;margin-bottom:12px;">
                         <div style="display:flex;align-items:center;justify-content:space-between;">
                             <div>
-                                <div style="font-size:0.9rem;font-weight:700;color:#D4A843;">👑 Active Premium Membership</div>
-                                <div style="font-size:0.78rem;color:#cbd5e1;margin-top:2px;">
+                                <div style="font-size:0.9rem;font-weight:700;color:var(--q-warn);">👑 Active Premium Membership</div>
+                                <div style="font-size:0.78rem;color:var(--q-text-2);margin-top:2px;">
                                     ⏳ <strong>{rem_days} days remaining</strong> (Expires {exp_date})
                                 </div>
                             </div>
                             <div style="text-align:right;">
                                 <div style="font-size:0.72rem;color:var(--q-text-3);">Wallet Balance</div>
-                                <div style="font-size:0.85rem;font-weight:700;color:#fbbf24;">🪙 {user_coins:,}</div>
+                                <div style="font-size:0.85rem;font-weight:700;color:var(--q-warn);">🪙 {user_coins:,}</div>
                             </div>
                         </div>
                     </div>
@@ -756,7 +756,7 @@ def _render_section(selected: str, username: str, user_info: dict, profile: dict
                 st.markdown(
                     '<div style="font-size:0.95rem;font-weight:700;color:var(--q-text);margin-bottom:6px;display:flex;align-items:center;justify-content:space-between;">'
                     '<span>Membership Tier</span>'
-                    f'<span style="font-size:0.75rem;font-weight:700;color:{"#D4A843" if is_trial_active else "#9ca3af"};background:{"rgba(212,168,67,0.15)" if is_trial_active else "rgba(255,255,255,0.06)"};padding:3px 10px;border-radius:12px;border:1px solid {"#D4A84355" if is_trial_active else "rgba(255,255,255,0.1)"};">{"⏳ 5-MIN TRIAL ACTIVE" if is_trial_active else "BASIC MEMBER"}</span>'
+                    f'<span style="font-size:0.75rem;font-weight:700;color:{"var(--q-warn)" if is_trial_active else "var(--q-text-3)"};background:{"var(--q-warn-weak)" if is_trial_active else "var(--q-surface-2)"};padding:3px 10px;border-radius:12px;border:1px solid {"var(--q-warn)" if is_trial_active else "var(--q-border)"};">{"⏳ 5-MIN TRIAL ACTIVE" if is_trial_active else "BASIC MEMBER"}</span>'
                     '</div>',
                     unsafe_allow_html=True,
                 )
@@ -771,7 +771,7 @@ def _render_section(selected: str, username: str, user_info: dict, profile: dict
                             </div>
                             <div style="text-align:right;">
                                 <div style="font-size:0.72rem;color:var(--q-text-3);">Your Coins</div>
-                                <div style="font-size:0.85rem;font-weight:700;color:#fbbf24;">🪙 {user_coins:,}</div>
+                                <div style="font-size:0.85rem;font-weight:700;color:var(--q-warn);">🪙 {user_coins:,}</div>
                             </div>
                         </div>
                     </div>
@@ -793,9 +793,9 @@ def _render_section(selected: str, username: str, user_info: dict, profile: dict
                     st.toggle("🧪 Test Premium in Preview Card", value=True, disabled=True, key="test_prem_toggle_running", help=f"5-Minute Trial Active: {mins}m {secs}s remaining")
                     st.markdown(
                         f"""
-                        <div style="background:rgba(212,168,67,0.12);border:1px solid rgba(212,168,67,0.35);border-radius:8px;padding:6px 12px;margin:6px 0 8px;display:flex;align-items:center;justify-content:space-between;">
-                            <span style="font-size:0.8rem;color:#D4A843;font-weight:600;">⏳ 5-Minute Free Trial Active</span>
-                            <span style="font-size:0.8rem;font-weight:700;color:#fbbf24;font-family:monospace;">{mins:02d}:{secs:02d} remaining</span>
+                        <div style="background:var(--q-warn-weak);border:1px solid var(--q-warn);border-radius:8px;padding:6px 12px;margin:6px 0 8px;display:flex;align-items:center;justify-content:space-between;">
+                            <span style="font-size:0.8rem;color:var(--q-warn);font-weight:600;">⏳ 5-Minute Free Trial Active</span>
+                            <span style="font-size:0.8rem;font-weight:700;color:var(--q-warn);font-family:monospace;">{mins:02d}:{secs:02d} remaining</span>
                         </div>
                         """,
                         unsafe_allow_html=True,
@@ -818,7 +818,7 @@ def _render_section(selected: str, username: str, user_info: dict, profile: dict
             st.markdown(
                 '<div style="font-size:0.95rem;font-weight:700;color:var(--q-text);margin-bottom:6px;display:flex;align-items:center;justify-content:space-between;">'
                 '<span>Profile Card Animations</span>'
-                f'<span style="font-size:0.72rem;font-weight:700;color:{"#D4A843" if is_premium else "var(--q-text-3)"};background:{"rgba(212,168,67,0.15)" if is_premium else "var(--q-surface-2)"};padding:2px 8px;border-radius:6px;">{"👑 UNLOCKED" if is_premium else "🔒 PREMIUM ONLY"}</span>'
+                f'<span style="font-size:0.72rem;font-weight:700;color:{"var(--q-warn)" if is_premium else "var(--q-text-3)"};background:{"var(--q-warn-weak)" if is_premium else "var(--q-surface-2)"};padding:2px 8px;border-radius:6px;">{"👑 UNLOCKED" if is_premium else "🔒 PREMIUM ONLY"}</span>'
                 '</div>',
                 unsafe_allow_html=True,
             )
@@ -826,8 +826,8 @@ def _render_section(selected: str, username: str, user_info: dict, profile: dict
 
             if not is_premium:
                 st.markdown(
-                    '<div style="background:rgba(212,168,67,0.05);border:1px dashed rgba(212,168,67,0.3);border-radius:10px;padding:12px 14px;margin-bottom:12px;">'
-                    '<div style="font-size:0.83rem;color:#D4A843;font-weight:600;margin-bottom:4px;">🔒 Exclusive to Premium Members</div>'
+                    '<div style="background:var(--q-warn-weak);border:1px dashed var(--q-warn);border-radius:10px;padding:12px 14px;margin-bottom:12px;">'
+                    '<div style="font-size:0.83rem;color:var(--q-warn);font-weight:600;margin-bottom:4px;">🔒 Exclusive to Premium Members</div>'
                     '<div style="font-size:0.78rem;color:var(--q-text-3);line-height:1.4;">'
                     'Animated neon pulsing borders, holographic laser scanlines, circuit power surges, and rainbow chroma streams are available exclusively for Premium members.<br>'
                     'Select <strong>👑 Premium Member (Pro)</strong> above to unlock and customize animations!'
@@ -914,7 +914,7 @@ def _render_section(selected: str, username: str, user_info: dict, profile: dict
             st.markdown(
                 '<div style="font-size:0.95rem;font-weight:700;color:var(--q-text);margin-bottom:6px;display:flex;align-items:center;justify-content:space-between;">'
                 '<span>Profile Banner (Top Rectangle)</span>'
-                f'<span style="font-size:0.72rem;font-weight:700;color:{"#D4A843" if is_premium else "var(--q-text-3)"};">{"👑 PRO UNLOCKED" if is_premium else "🔒 PRO (Locked)"}</span>'
+                f'<span style="font-size:0.72rem;font-weight:700;color:{"var(--q-warn)" if is_premium else "var(--q-text-3)"};">{"👑 PRO UNLOCKED" if is_premium else "🔒 PRO (Locked)"}</span>'
                 '</div>',
                 unsafe_allow_html=True,
             )
@@ -955,7 +955,7 @@ def _render_section(selected: str, username: str, user_info: dict, profile: dict
                 b_col1, b_col2 = st.columns(2)
                 with b_col1:
                     if prev.get("bannerType") == "image":
-                        st.markdown('<div style="font-size:0.8rem;color:#34d399;font-weight:600;padding-top:8px;">✓ Custom banner image loaded</div>', unsafe_allow_html=True)
+                        st.markdown('<div style="font-size:0.8rem;color:var(--q-pos);font-weight:600;padding-top:8px;">✓ Custom banner image loaded</div>', unsafe_allow_html=True)
                 with b_col2:
                     if prev.get("bannerType") == "image" and st.button("🔄 Remove Banner Image", key="btn_reset_banner_img", use_container_width=True):
                         prev["bannerType"] = "color"
@@ -1000,7 +1000,7 @@ def _render_section(selected: str, username: str, user_info: dict, profile: dict
             av1, av2 = st.columns(2)
             with av1:
                 if prev.get("avatar"):
-                    st.markdown('<div style="font-size:0.8rem;color:#34d399;font-weight:600;padding-top:8px;">✓ Avatar selected</div>', unsafe_allow_html=True)
+                    st.markdown('<div style="font-size:0.8rem;color:var(--q-pos);font-weight:600;padding-top:8px;">✓ Avatar selected</div>', unsafe_allow_html=True)
             with av2:
                 if prev.get("avatar") and st.button("🗑️ Delete Avatar", key="btn_delete_avatar", use_container_width=True):
                     prev["avatar"] = None
@@ -1200,7 +1200,21 @@ def _render_section(selected: str, username: str, user_info: dict, profile: dict
             )
 
     elif selected == "Theme":
-        _card_start("Theme", "Choose the variant that feels right for your workspace.")
+        _card_start("Theme", "Choose the mode and palette variant that feels right for your workspace.")
+
+        # Quick Mode Toggle: Light vs Dark
+        is_dark = ui_theme.is_dark_mode()
+        m_col1, m_col2 = st.columns(2)
+        with m_col1:
+            if st.button("☀️  Light Mode", key="theme_set_light_btn", width="stretch", type="primary" if not is_dark else "secondary"):
+                if is_dark:
+                    ui_theme.set_theme_mode("light")
+                    st.rerun()
+        with m_col2:
+            if st.button("🌙  Dark Mode", key="theme_set_dark_btn", width="stretch", type="primary" if is_dark else "secondary"):
+                if not is_dark:
+                    ui_theme.set_theme_mode("dark")
+                    st.rerun()
 
         # Per-row swatch colours via ::after — scoped and generated from all entries in VARIANT_LABELS.
         nth_rules = "\n".join(
@@ -1266,7 +1280,7 @@ def _render_section(selected: str, username: str, user_info: dict, profile: dict
         div[data-testid="stElementContainer"]:has(#quest-theme-picker) + div[data-testid="stElementContainer"] div[data-testid="stRadio"] [role="radiogroup"] > label:hover {{
             transform: translateY(-2px) !important;
             border-color: var(--q-border-2) !important;
-            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25) !important;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08) !important;
         }}
         #quest-theme-picker div[data-testid="stRadio"] [role="radiogroup"] > label:has(input:checked),
         div[data-testid="stElementContainer"]:has(#quest-theme-picker) + div[data-testid="stElementContainer"] div[data-testid="stRadio"] [role="radiogroup"] > label:has(input:checked) {{
@@ -1306,5 +1320,9 @@ def _render_section(selected: str, username: str, user_info: dict, profile: dict
         st.markdown('</div>', unsafe_allow_html=True)
         if chosen_key != curr_key:
             st.session_state.ui_variant = chosen_key
+            st.session_state.ui_theme = "light" if chosen_key in ui_theme.LIGHT_VARIANTS or chosen_key == "light" else "dark"
+            if chosen_key in ui_theme.DARK_VARIANTS:
+                st.session_state.last_dark_variant = chosen_key
+            ui_theme.apply_plotly_theme()
             st.rerun()
 

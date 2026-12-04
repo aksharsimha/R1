@@ -231,22 +231,87 @@ DARK_VARIANTS = {
 
 DARK = DARK_VARIANTS["classic"]
 
+LIGHT_VARIANTS = {
+    "light": {
+        "bg":          "#F8FAFC",   # crisp slate-50
+        "surface":     "#FFFFFF",   # pure white
+        "surface_2":   "#F1F5F9",   # slate-100
+        "border":      "#E2E8F0",   # slate-200
+        "border_2":    "#CBD5E1",   # slate-300
+        "text":        "#0F172A",   # deep slate-900 (ultra-crisp high contrast)
+        "text_2":      "#334155",   # slate-700
+        "text_3":      "#64748B",   # slate-500
+        "accent":      "#0D9488",   # vivid brand teal with WCAG AA contrast on white
+        "accent_weak": "#CCFBF1",   # soft teal tint
+        "pos":         "#16A34A",   # crisp green
+        "neg":         "#DC2626",   # crisp coral red
+        "warn":        "#B45309",   # amber (high-contrast WCAG AA)
+        "warn_weak":   "#FEF3C7",   # amber tint
+        "neg_weak":    "#FEE2E2",   # red tint
+        "pos_weak":    "#DCFCE7",   # green tint
+    },
+    "light_warm": {
+        "bg":          "#FBF9F5",   # warm paper
+        "surface":     "#FFFFFF",   # white
+        "surface_2":   "#F4EFE6",   # warm sand
+        "border":      "#E6DFD5",   # sand border
+        "border_2":    "#D4CAC0",   # deeper sand border
+        "text":        "#1C1917",   # warm stone-900
+        "text_2":      "#44403C",   # stone-700
+        "text_3":      "#78716C",   # stone-500
+        "accent":      "#0F766E",   # deep teal
+        "accent_weak": "#D1FAE5",   # mint tint
+        "pos":         "#15803D",   # green
+        "neg":         "#B91C1C",   # red
+        "warn":        "#B45309",   # amber
+        "warn_weak":   "#FEF3C7",
+        "neg_weak":    "#FEE2E2",
+        "pos_weak":    "#DCFCE7",
+    },
+    "light_nordic": {
+        "bg":          "#F0F4F8",   # cool nordic gray
+        "surface":     "#FFFFFF",   # pure white
+        "surface_2":   "#E2E8F0",   # cool ice-slate
+        "border":      "#CBD5E1",   # slate border
+        "border_2":    "#94A3B8",   # deeper border
+        "text":        "#0B132B",   # deep navy
+        "text_2":      "#1C2541",   # navy secondary
+        "text_3":      "#475569",   # slate-600
+        "accent":      "#0284C7",   # fjord blue
+        "accent_weak": "#E0F2FE",   # sky tint
+        "pos":         "#059669",   # emerald
+        "neg":         "#E11D48",   # rose
+        "warn":        "#B45309",   # amber (high-contrast WCAG AA)
+        "warn_weak":   "#FEF3C7",
+        "neg_weak":    "#FFE4E6",
+        "pos_weak":    "#D1FAE5",
+    },
+}
+
+LIGHT = LIGHT_VARIANTS["light"]
+ALL_VARIANTS = {**DARK_VARIANTS, **LIGHT_VARIANTS}
+
 DEFAULT_VARIANT = "classic"
 
 # Ordered list of all available theme variants for UI pickers.
 # Each entry: (session_key, display_label, swatch_hex)
 VARIANT_LABELS = [
-    ("classic",   "Classic",   "#1C1F25"),   # surface_2 of classic
-    ("midnight",  "Midnight",  "#15161A"),   # surface_2 of midnight
-    ("void",      "Void",      "#1D212E"),   # surface_2 of void
-    ("graphite",  "Graphite",  "#1E1E1E"),   # surface_2 of graphite
-    ("plum",      "Plum",      "#252128"),   # surface_2 of plum
-    ("ash",       "Ash",       "#22201D"),   # surface_2 of ash
-    ("jade",      "Jade",      "#1E2422"),   # surface_2 of jade
-    ("autumn",    "Autumn",    "#281F1A"),   # surface_2 of autumn
-    ("winter",    "Winter",    "#18202D"),   # surface_2 of winter
-    ("spring",    "Spring",    "#1A241B"),   # surface_2 of spring
-    ("summer",    "Summer",    "#292013"),   # surface_2 of summer
+    # Dedicated light palettes
+    ("light",         "Light (Clean)",     "#FFFFFF"),
+    ("light_warm",    "Light (Warm)",      "#FBF9F5"),
+    ("light_nordic",  "Light (Nordic)",    "#F0F4F8"),
+    # Dark variants
+    ("classic",       "Classic Dark",      "#1C1F25"),
+    ("midnight",      "Midnight",          "#15161A"),
+    ("void",          "Void",              "#1D212E"),
+    ("graphite",      "Graphite",          "#1E1E1E"),
+    ("plum",          "Plum",              "#252128"),
+    ("ash",           "Ash",               "#22201D"),
+    ("jade",          "Jade",              "#1E2422"),
+    ("autumn",        "Autumn",            "#281F1A"),
+    ("winter",        "Winter",            "#18202D"),
+    ("spring",        "Spring",            "#1A241B"),
+    ("summer",        "Summer",            "#292013"),
 ]
 
 
@@ -254,20 +319,120 @@ VARIANT_LABELS = [
 # Theme state
 # =====================================================================
 def init_theme():
-    """Ensure a variant is set in session_state."""
+    """Ensure a variant is set in session_state and configure chart templates."""
     if st is not None:
         if "ui_variant" not in st.session_state:
-            st.session_state.ui_variant = DEFAULT_VARIANT
+            # Respect legacy ui_theme if present
+            if st.session_state.get("ui_theme") == "light":
+                st.session_state.ui_variant = "light"
+            else:
+                st.session_state.ui_variant = DEFAULT_VARIANT
+        # Ensure last_dark_variant is safely tracked for restoring dark palette selection
+        last_d = st.session_state.get("last_dark_variant")
+        if not last_d or last_d not in DARK_VARIANTS:
+            curr = st.session_state.get("ui_variant", DEFAULT_VARIANT)
+            st.session_state.last_dark_variant = curr if curr in DARK_VARIANTS else DEFAULT_VARIANT
+        elif st.session_state.get("ui_variant") in DARK_VARIANTS:
+            st.session_state.last_dark_variant = st.session_state["ui_variant"]
+    apply_plotly_theme()
+
+
+def is_dark_mode() -> bool:
+    """Return True if the current active theme is dark, False for light."""
+    v = current_theme_variant()
+    return v not in LIGHT_VARIANTS and v != "light"
 
 
 def current_theme_variant() -> str:
     if st is None:
         return DEFAULT_VARIANT
-    return st.session_state.get("ui_variant", DEFAULT_VARIANT)
+    v = st.session_state.get("ui_variant")
+    if not v:
+        v = "light" if st.session_state.get("ui_theme") == "light" else DEFAULT_VARIANT
+    return v
 
 
 def palette(theme: str = None) -> dict:
-    return DARK_VARIANTS.get(current_theme_variant(), DARK_VARIANTS["classic"])
+    if theme:
+        if theme == "light":
+            return LIGHT
+        if theme == "dark":
+            return DARK
+        if theme in ALL_VARIANTS:
+            return ALL_VARIANTS[theme]
+    v = current_theme_variant()
+    if v == "light":
+        return LIGHT
+    if v in ALL_VARIANTS:
+        return ALL_VARIANTS[v]
+    return DARK_VARIANTS["classic"]
+
+
+def set_theme_mode(mode: str):
+    """Explicitly switch to 'light' or 'dark' mode while preserving dark variant selection."""
+    if st is None:
+        return
+    init_theme()
+    curr = current_theme_variant()
+    if mode == "light":
+        if curr in DARK_VARIANTS:
+            st.session_state.last_dark_variant = curr
+        if curr not in LIGHT_VARIANTS:
+            st.session_state.ui_variant = "light"
+        st.session_state.ui_theme = "light"
+    elif mode == "dark":
+        target = st.session_state.get("last_dark_variant")
+        if not target or target not in DARK_VARIANTS:
+            target = DEFAULT_VARIANT
+        st.session_state.ui_variant = target
+        st.session_state.ui_theme = "dark"
+    apply_plotly_theme()
+
+
+def toggle_theme_mode():
+    """Toggle between light mode and the previously selected dark variant."""
+    if st is None:
+        return
+    init_theme()
+    if is_dark_mode():
+        set_theme_mode("light")
+    else:
+        set_theme_mode("dark")
+
+
+def theme_toggle(sidebar: bool = True):
+    """Render a compact Light/Dark toggle button."""
+    if st is None:
+        return
+    init_theme()
+    dark = is_dark_mode()
+    label = "🌙  Dark Mode" if dark else "☀️  Light Mode"
+    target = st.sidebar if sidebar else st
+    if target.button(f"{label}  ·  Switch", width="stretch", key="ui_theme_toggle_btn"):
+        toggle_theme_mode()
+        st.rerun()
+
+
+def apply_plotly_theme():
+    """Configure default plotly template to match the active theme."""
+    p = palette()
+    try:
+        import plotly.io as pio
+        import plotly.graph_objects as go
+        pio.templates["quest_theme"] = go.layout.Template(
+            layout=go.Layout(
+                plot_bgcolor="rgba(0,0,0,0)",
+                paper_bgcolor="rgba(0,0,0,0)",
+                font=dict(family="Inter", color=p["text_2"]),
+                xaxis=dict(showgrid=False, zeroline=False, linecolor=p["border"], color=p["text_3"], tickfont=dict(color=p["text_3"])),
+                yaxis=dict(showgrid=True, gridcolor=p["border"], zeroline=False, linecolor=p["border"], color=p["text_3"], tickfont=dict(color=p["text_3"])),
+                colorway=[p["accent"], p["warn"], p["neg"], "#2563EB", p["text_3"], "#7C3AED", "#059669"],
+                legend=dict(font=dict(color=p["text_2"])),
+            )
+        )
+        pio.templates.default = "quest_theme"
+    except Exception:
+        pass
 
 
 # =====================================================================
@@ -275,6 +440,8 @@ def palette(theme: str = None) -> dict:
 # =====================================================================
 def css(theme: str = None) -> str:
     p = palette(theme)
+    dark = is_dark_mode() if theme is None else (theme in DARK_VARIANTS or theme == "dark")
+    color_scheme = "dark" if dark else "light"
     vars_block = "\n".join(f"        --q-{k.replace('_','-')}: {v};"
                            for k, v in p.items())
     return f"""
@@ -282,12 +449,16 @@ def css(theme: str = None) -> str:
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500&family=JetBrains+Mono:wght@400;500&display=swap');
 
     :root {{
+        color-scheme: {color_scheme};
 {vars_block}
         --q-radius: 12px;
         --q-radius-sm: 10px;
         --q-radius-lg: 16px;
         --q-gap: 12px;
         --q-ease: cubic-bezier(.22,.61,.36,1);
+        --q-primary-btn-text: {'#0F1115' if dark else '#FFFFFF'};
+        --q-card-shadow: {'none' if dark else '0 1px 3px rgba(0,0,0,0.05), 0 1px 2px rgba(0,0,0,0.03)'};
+        --q-popover-shadow: {'0 8px 24px rgba(0,0,0,0.45)' if dark else '0 10px 25px -5px rgba(0,0,0,0.1), 0 8px 10px -6px rgba(0,0,0,0.06)'};
     }}
 
     /* ── Flatten the old gaming look ── */
@@ -475,13 +646,22 @@ def css(theme: str = None) -> str:
     }}
 
     /* ── Buttons ── */
-    .stButton > button {{ background: var(--q-surface-2); color: var(--q-text);
-        border: 1px solid var(--q-border-2); border-radius: var(--q-radius-sm);
-        font-weight: 500; transition: background .18s var(--q-ease),
-        transform .12s var(--q-ease); }}
-    .stButton > button:hover {{ background: var(--q-accent-weak);
-        border-color: var(--q-accent); }}
-    .stButton > button:active {{ transform: scale(.98); }}
+    .stButton > button {{
+        background: var(--q-surface-2) !important;
+        color: var(--q-text) !important;
+        border: 1px solid var(--q-border-2) !important;
+        border-radius: var(--q-radius-sm) !important;
+        font-weight: 500 !important;
+        transition: background .18s var(--q-ease), border-color .18s var(--q-ease), transform .12s var(--q-ease) !important;
+    }}
+    .stButton > button:hover {{
+        background: var(--q-accent-weak) !important;
+        border-color: var(--q-accent) !important;
+        color: var(--q-text) !important;
+    }}
+    .stButton > button:active {{
+        transform: scale(.98) !important;
+    }}
 
     /* Streamlit widget labels can override the inherited theme colour. */
     .stApp [data-testid="stWidgetLabel"] p,
@@ -533,15 +713,94 @@ def css(theme: str = None) -> str:
     }}
 
     /* ── Tabs ── */
-    .stTabs [data-baseweb="tab-list"] {{ gap: 4px; border-bottom: 1px solid var(--q-border); }}
-    .stTabs [data-baseweb="tab"] {{ color: var(--q-text-3); font-weight: 500;
-        background: transparent; }}
-    .stTabs [aria-selected="true"] {{ color: var(--q-text);
-        border-bottom: 2px solid var(--q-accent); }}
+    .stTabs [data-baseweb="tab-list"] {{
+        gap: 6px !important;
+        border-bottom: 1px solid var(--q-border) !important;
+        background: transparent !important;
+    }}
+    .stTabs [data-baseweb="tab"] {{
+        color: var(--q-text-3) !important;
+        font-weight: 500 !important;
+        background: transparent !important;
+        border-radius: 6px 6px 0 0 !important;
+        padding: 8px 16px !important;
+        transition: color .15s var(--q-ease) !important;
+    }}
+    .stTabs [data-baseweb="tab"]:hover {{
+        color: var(--q-text) !important;
+    }}
+    .stTabs [aria-selected="true"] {{
+        color: var(--q-text) !important;
+        font-weight: 600 !important;
+        border-bottom: 2px solid var(--q-accent) !important;
+    }}
+    .stTabs [data-baseweb="tab-highlight"] {{
+        background-color: var(--q-accent) !important;
+    }}
 
-    /* ── Dataframe ── */
-    div[data-testid="stDataFrame"] {{ border: 1px solid var(--q-border);
-        border-radius: var(--q-radius); overflow: hidden; }}
+    /* ── Dataframe & Tables ── */
+    div[data-testid="stDataFrame"] {{
+        border: 1px solid var(--q-border) !important;
+        border-radius: var(--q-radius) !important;
+        overflow: hidden !important;
+        background: var(--q-surface) !important;
+        color-scheme: """ + color_scheme + f""" !important;
+    }}
+    div[data-testid="stDataFrame"] .dvn-scroller,
+    div[data-testid="stDataFrame"] canvas {{
+        background: var(--q-surface) !important;
+    }}
+    div[data-testid="stDataFrame"] [role="columnheader"] {{
+        background: var(--q-surface-2) !important;
+        color: var(--q-text) !important;
+        font-weight: 600 !important;
+        border-bottom: 1px solid var(--q-border) !important;
+    }}
+    div[data-testid="stDataFrame"] [role="gridcell"] {{
+        background: var(--q-surface) !important;
+        color: var(--q-text) !important;
+    }}
+
+    /* ── Native Table (st.table) ── */
+    div[data-testid="stTable"],
+    .stTable,
+    table.stTable {{
+        background: var(--q-surface) !important;
+        color: var(--q-text) !important;
+        border: 1px solid var(--q-border) !important;
+        border-radius: var(--q-radius) !important;
+        overflow: hidden !important;
+    }}
+    div[data-testid="stTable"] table,
+    table.stTable {{
+        width: 100% !important;
+        border-collapse: collapse !important;
+    }}
+    div[data-testid="stTable"] thead tr,
+    table.stTable thead tr {{
+        background: var(--q-surface-2) !important;
+        border-bottom: 1px solid var(--q-border) !important;
+    }}
+    div[data-testid="stTable"] th,
+    table.stTable th {{
+        color: var(--q-text) !important;
+        font-weight: 600 !important;
+        padding: 10px 14px !important;
+        border-bottom: 1px solid var(--q-border) !important;
+        font-size: 0.85rem !important;
+        text-align: left !important;
+    }}
+    div[data-testid="stTable"] td,
+    table.stTable td {{
+        color: var(--q-text-2) !important;
+        padding: 9px 14px !important;
+        border-bottom: 1px solid var(--q-border) !important;
+        font-size: 0.85rem !important;
+    }}
+    div[data-testid="stTable"] tbody tr:hover,
+    table.stTable tbody tr:hover {{
+        background: var(--q-accent-weak) !important;
+    }}
 
     /* ── Header bar ── */
     header[data-testid="stHeader"] {{
@@ -570,43 +829,64 @@ def css(theme: str = None) -> str:
     .stButton > button[kind="primary"],
     button[data-testid="baseButton-primary"] {{
         background: var(--q-accent) !important;
-        color: var(--q-bg) !important;
+        color: var(--q-primary-btn-text) !important;
         border: none !important;
+        font-weight: 600 !important;
     }}
     .stButton > button[kind="primary"]:hover,
     button[data-testid="baseButton-primary"]:hover {{
-        filter: brightness(1.12) !important;
+        filter: brightness(1.08) !important;
+        color: var(--q-primary-btn-text) !important;
+    }}
+    .stButton > button[kind="primary"] p,
+    button[data-testid="baseButton-primary"] p,
+    .stButton > button[kind="primary"] span,
+    button[data-testid="baseButton-primary"] span {{
+        color: var(--q-primary-btn-text) !important;
     }}
 
     /* ── Text area & text input ── */
     div[data-testid="stTextArea"] textarea,
-    div[data-testid="stTextInput"] input {{
+    div[data-testid="stTextInput"] input,
+    div[data-testid="stNumberInput"] input {{
         background: var(--q-surface) !important;
         color: var(--q-text) !important;
-        border: 1px solid var(--q-border) !important;
+        border: 1px solid var(--q-border-2) !important;
+        border-radius: var(--q-radius-sm) !important;
+    }}
+    div[data-testid="stTextArea"] textarea:focus,
+    div[data-testid="stTextInput"] input:focus,
+    div[data-testid="stNumberInput"] input:focus {{
+        border-color: var(--q-accent) !important;
+        box-shadow: 0 0 0 1px var(--q-accent) !important;
     }}
     div[data-testid="stTextArea"] textarea::placeholder,
-    div[data-testid="stTextInput"] input::placeholder {{
+    div[data-testid="stTextInput"] input::placeholder,
+    div[data-testid="stNumberInput"] input::placeholder {{
         color: var(--q-text-3) !important;
         opacity: 1 !important;
     }}
 
-    /* ── Multiselect ── */
+    /* ── Multiselect & Selectbox ── */
+    div[data-testid="stSelectbox"] div[data-baseweb="select"] > div,
     div[data-testid="stMultiSelect"] div[data-baseweb="select"] > div {{
         background: var(--q-surface) !important;
         color: var(--q-text) !important;
-        border: 1px solid var(--q-border) !important;
+        border: 1px solid var(--q-border-2) !important;
+        border-radius: var(--q-radius-sm) !important;
+    }}
+    div[data-testid="stSelectbox"] div[data-baseweb="select"] svg,
+    div[data-testid="stMultiSelect"] div[data-baseweb="select"] svg {{
+        color: var(--q-text-2) !important;
+        fill: currentColor !important;
     }}
     div[data-testid="stMultiSelect"] span[data-baseweb="tag"] {{
         background: var(--q-accent-weak) !important;
         color: var(--q-text) !important;
-    }}
-
-    /* ── Selectbox ── */
-    div[data-testid="stSelectbox"] div[data-baseweb="select"] > div {{
-        background: var(--q-surface) !important;
-        color: var(--q-text) !important;
         border: 1px solid var(--q-border) !important;
+    }}
+    div[data-testid="stMultiSelect"] span[data-baseweb="tag"] span {{
+        color: var(--q-text) !important;
     }}
 
     /* ── Dropdown / popover menus ── */
@@ -614,6 +894,7 @@ def css(theme: str = None) -> str:
         background: var(--q-surface) !important;
         border: 1px solid var(--q-border) !important;
         border-radius: var(--q-radius-sm) !important;
+        box-shadow: var(--q-popover-shadow) !important;
     }}
     ul[data-baseweb="menu"] {{
         background: var(--q-surface) !important;
@@ -627,6 +908,46 @@ def css(theme: str = None) -> str:
     }}
     li[data-baseweb="menu-item"]:hover {{
         background: var(--q-accent-weak) !important;
+        color: var(--q-text) !important;
+    }}
+    li[data-baseweb="menu-item"] div,
+    li[data-baseweb="menu-item"] span,
+    li[data-baseweb="menu-item"] p {{
+        color: var(--q-text) !important;
+    }}
+
+    /* ── Expanders ── */
+    div[data-testid="stExpander"] {{
+        background: var(--q-surface) !important;
+        border: 1px solid var(--q-border) !important;
+        border-radius: var(--q-radius) !important;
+        box-shadow: var(--q-card-shadow) !important;
+    }}
+    div[data-testid="stExpander"] summary {{
+        color: var(--q-text) !important;
+    }}
+    div[data-testid="stExpander"] summary:hover {{
+        color: var(--q-accent) !important;
+    }}
+    div[data-testid="stExpander"] summary svg {{
+        color: var(--q-text-2) !important;
+    }}
+    div[data-testid="stExpander"] [data-testid="stExpanderDetails"] {{
+        border-top: 1px solid var(--q-border) !important;
+    }}
+
+    /* ── Dialogs / Modals ── */
+    div[data-testid="stDialog"] > div,
+    div[data-testid="stModal"] > div {{
+        background: var(--q-surface) !important;
+        color: var(--q-text) !important;
+        border: 1px solid var(--q-border) !important;
+        border-radius: var(--q-radius-lg) !important;
+        box-shadow: var(--q-popover-shadow) !important;
+    }}
+    div[data-testid="stDialog"] h2,
+    div[data-testid="stModal"] h2 {{
+        color: var(--q-text) !important;
     }}
 
     /* ── Dataframe cells & headers — force theme text/bg ── */
@@ -643,19 +964,20 @@ def css(theme: str = None) -> str:
     /* ── Reusable component classes ── */
     .q-card {{ background: var(--q-surface); border: 1px solid var(--q-border);
         border-radius: var(--q-radius-lg); padding: 18px 20px;
-        transition: transform .16s var(--q-ease), border-color .16s var(--q-ease); }}
-    .q-card:hover {{ transform: translateY(-2px); border-color: var(--q-border-2); }}
-    .q-metric {{ background: var(--q-surface-2); border-radius: var(--q-radius);
+        box-shadow: var(--q-card-shadow);
+        transition: transform .16s var(--q-ease), border-color .16s var(--q-ease), box-shadow .16s var(--q-ease); }}
+    .q-card:hover {{ transform: translateY(-2px); border-color: var(--q-border-2); box-shadow: 0 4px 14px rgba(0,0,0,0.08); }}
+    .q-metric {{ background: var(--q-surface-2); border: 1px solid var(--q-border); border-radius: var(--q-radius);
         padding: 12px 14px; }}
     .q-metric .lbl {{ font-size: .72rem; color: var(--q-text-3);
         text-transform: uppercase; letter-spacing: .6px; }}
     .q-metric .val {{ font-size: 1.15rem; color: var(--q-text); font-weight: 500;
         font-family: 'JetBrains Mono', monospace; margin-top: 2px; }}
     .q-row {{ display: flex; justify-content: space-between; align-items: center;
-        background: var(--q-surface-2); border-radius: var(--q-radius-sm);
+        background: var(--q-surface-2); border: 1px solid var(--q-border); border-radius: var(--q-radius-sm);
         padding: 11px 13px; transition: transform .14s var(--q-ease),
         background .3s var(--q-ease); }}
-    .q-row:hover {{ transform: translateY(-1px); }}
+    .q-row:hover {{ transform: translateY(-1px); background: var(--q-accent-weak); }}
     .q-mono {{ font-family: 'JetBrains Mono', monospace; }}
     .q-pos {{ color: var(--q-pos); }}
     .q-neg {{ color: var(--q-neg); }}
@@ -675,7 +997,7 @@ def css(theme: str = None) -> str:
     .quest-profile-header {{ display: flex; align-items: center; gap: 10px; width: 100%; min-width: 0;
         cursor: pointer; padding: 4px; margin: -4px; border-radius: 8px;
         transition: background 0.15s ease, transform 0.12s ease; }}
-    .quest-profile-header:hover {{ background: rgba(255, 255, 255, 0.06); transform: translateY(-1px); }}
+    .quest-profile-header:hover {{ background: var(--q-accent-weak); transform: translateY(-1px); }}
     .quest-profile-header:hover .quest-profile-name {{ color: var(--q-accent) !important; }}
     .quest-profile-header:active {{ transform: translateY(0px); }}
     @keyframes modalPop {{
@@ -913,16 +1235,18 @@ def style_fig(fig):
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
         font=dict(family="Inter", color=p["text_2"]),
-        colorway=[p["accent"], p["warn"], p["neg"], "#85B7EB", p["text_3"], "#AFA9EC"],
+        colorway=[p["accent"], p["warn"], p["neg"], "#2563EB", p["text_3"], "#7C3AED", "#059669"],
         legend=dict(font=dict(color=p["text_2"])),
         hoverlabel=dict(bgcolor=p["surface"], font=dict(color=p["text"]),
                         bordercolor=p["border"]),
     )
     try:
         fig.update_xaxes(gridcolor=p["border"], zerolinecolor=p["border"],
-                         linecolor=p["border"], color=p["text_3"])
+                         linecolor=p["border"], color=p["text_3"],
+                         tickfont=dict(color=p["text_3"]))
         fig.update_yaxes(gridcolor=p["border"], zerolinecolor=p["border"],
-                         linecolor=p["border"], color=p["text_3"])
+                         linecolor=p["border"], color=p["text_3"],
+                         tickfont=dict(color=p["text_3"]))
     except Exception:
         pass  # figures without cartesian axes (pie, indicator)
     return fig

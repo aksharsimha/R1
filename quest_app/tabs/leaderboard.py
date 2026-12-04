@@ -1208,11 +1208,21 @@ def render(user_info):
     with open(html_path, "r", encoding="utf-8") as f:
         html_content = f.read()
 
+    import ui_theme
+    is_dark = ui_theme.is_dark_mode()
+    pal = ui_theme.palette()
+    theme_payload = {
+        "mode": "dark" if is_dark else "light",
+        "palette": pal,
+    }
+
     data_script = f"""<script>
       window.__QUEST_PLAYERS__ = {json.dumps(players)};
       window.__QUEST_CURRENT_USER__ = {json.dumps(active_username)};
       window.__QUEST_PROFILE_CARDS__ = {json.dumps(profile_cards)};
+      window.__QUEST_THEME__ = {json.dumps(theme_payload)};
     </script>"""
+    html_content = html_content.replace('<html lang="en">', f'<html lang="en" data-theme="{theme_payload["mode"]}">', 1)
     html_content = html_content.replace("<head>", "<head>" + data_script, 1)
 
     components.html(html_content, height=1500, scrolling=True)

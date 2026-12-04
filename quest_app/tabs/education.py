@@ -513,7 +513,7 @@ def render(user_info):
         border-radius: 16px;
         padding: 1.3rem;
         margin-top: 1.4rem;
-        box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.05);
+        box-shadow: var(--q-card-shadow);
     }
     .m-ai-header {
         display: flex;
@@ -683,8 +683,8 @@ def render(user_info):
         v_dur = active_video.get("duration", "10:00")
         v_tags = active_video.get("tags", [])
         
-        level_clr = "#34d399" if v_level == "Beginner" else ("#fbbf24" if v_level == "Intermediate" else "#a78bfa")
-        tag_pills_html = "".join([f'<span style="display:inline-block;padding:2px 8px;border-radius:12px;background:rgba(255,255,255,0.06);border:1px solid var(--q-border);font-size:0.72rem;color:var(--q-text-2);margin:2px 4px 2px 0;">#{t}</span>' for t in v_tags])
+        level_clr = "var(--q-pos)" if v_level == "Beginner" else ("var(--q-warn)" if v_level == "Intermediate" else "var(--q-accent)")
+        tag_pills_html = "".join([f'<span style="display:inline-block;padding:2px 8px;border-radius:12px;background:var(--q-surface);border:1px solid var(--q-border);font-size:0.72rem;color:var(--q-text-2);margin:2px 4px 2px 0;">#{t}</span>' for t in v_tags])
         
         takeaway_header = "Key Learning Takeaways:" if current_lang == "en" else "मुख्य निष्कर्ष (Key Takeaways):"
         
@@ -692,10 +692,10 @@ def render(user_info):
         st.markdown(f"""
         <div class="yt-desc-box">
             <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-bottom:8px;">
-                <span style="display:inline-flex;align-items:center;padding:2px 8px;border-radius:6px;background:rgba(255,255,255,0.05);border:1px solid {level_clr};font-size:0.75rem;font-weight:700;color:{level_clr};">
+                <span style="display:inline-flex;align-items:center;padding:2px 8px;border-radius:6px;background:var(--q-surface);border:1px solid {level_clr};font-size:0.75rem;font-weight:700;color:{level_clr};">
                     ● {v_level}
                 </span>
-                <span style="display:inline-flex;align-items:center;padding:2px 8px;border-radius:6px;background:rgba(255,255,255,0.05);border:1px solid var(--q-border);font-size:0.75rem;font-weight:600;color:var(--q-text-2);">
+                <span style="display:inline-flex;align-items:center;padding:2px 8px;border-radius:6px;background:var(--q-surface);border:1px solid var(--q-border);font-size:0.75rem;font-weight:600;color:var(--q-text-2);">
                     ⏱️ {v_dur_cat} ({v_dur})
                 </span>
                 <span style="font-size:0.78rem;color:var(--q-text-3);">
@@ -778,7 +778,7 @@ def render(user_info):
                     formatted_ai_text = _format_ai_response_html(msg['text'])
                     st.markdown(f"""
                     <div style="display:flex;justify-content:flex-start;margin:10px 0;">
-                        <div style="background:var(--q-surface);border:1px solid var(--q-border);border-radius:14px 14px 14px 2px;padding:12px 16px;max-width:92%;color:var(--q-text);font-size:0.88rem;line-height:1.5;box-shadow:0 6px 18px rgba(0,0,0,0.4);">
+                        <div style="background:var(--q-surface);border:1px solid var(--q-border);border-radius:14px 14px 14px 2px;padding:12px 16px;max-width:92%;color:var(--q-text);font-size:0.88rem;line-height:1.5;box-shadow:var(--q-card-shadow);">
                             <div style="font-size:0.75rem;font-weight:700;color:var(--q-accent);margin-bottom:6px;display:flex;align-items:center;gap:6px;">
                                 <span>⚡ MICHAEL AI</span> <span style="color:var(--q-text-3);font-size:0.68rem;font-weight:500;">{msg.get('ts', '')}</span>
                             </div>

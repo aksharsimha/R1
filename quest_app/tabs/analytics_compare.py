@@ -53,7 +53,7 @@ def render(df=None, summary=None, current_assets=None, _user_info=None,
                 st.plotly_chart(fig2, use_container_width=True)
 
                 with st.expander("∑ Show Math"):
-                    st.markdown("<p style='font-family: \"JetBrains Mono\", monospace; color: #38bdf8;'>Formula: ρ(X,Y) = Cov(X,Y) / (σₓ · σᵧ)</p>", unsafe_allow_html=True)
+                    st.markdown("<p style='font-family: \"JetBrains Mono\", monospace; color: var(--q-accent);'>Formula: ρ(X,Y) = Cov(X,Y) / (σₓ · σᵧ)</p>", unsafe_allow_html=True)
                     corr_mat = corr.copy()
                     _corr_vals = corr_mat.values.copy()
                     np.fill_diagonal(_corr_vals, -1.0)
@@ -92,12 +92,12 @@ def render(df=None, summary=None, current_assets=None, _user_info=None,
                 fig_pca.update_traces(marker_color='#818cf8')
                 fig_pca.update_layout(margin=dict(t=30, b=0, l=0, r=0))
                 fig_pca.update_xaxes(showgrid=False)
-                fig_pca.update_yaxes(showgrid=True, gridcolor="rgba(255,255,255,0.05)")
+                fig_pca.update_yaxes(showgrid=True, gridcolor=ui_theme.palette()['border'])
                 ui_theme.style_fig(fig_pca)
                 st.plotly_chart(fig_pca, use_container_width=True)
 
                 with st.expander("∑ Show Math"):
-                    st.markdown("<p style='font-family: \"JetBrains Mono\", monospace; color: #38bdf8;'>Formula: Σ = VΛVᵀ (eigendecomposition)</p>", unsafe_allow_html=True)
+                    st.markdown("<p style='font-family: \"JetBrains Mono\", monospace; color: var(--q-accent);'>Formula: Σ = VΛVᵀ (eigendecomposition)</p>", unsafe_allow_html=True)
                     eigenvalues = summary.get("pca_eigenvalues", [])
                     if len(eigenvalues) >= 1:
                         l1 = eigenvalues[0]
@@ -131,7 +131,7 @@ def render(df=None, summary=None, current_assets=None, _user_info=None,
             st.bar_chart(perf_df)
 
             with st.expander("∑ Show Math"):
-                st.markdown("<p style='font-family: \"JetBrains Mono\", monospace; color: #38bdf8;'>Formula: Return % = (Pₜ - P₀) / P₀ × 100</p>", unsafe_allow_html=True)
+                st.markdown("<p style='font-family: \"JetBrains Mono\", monospace; color: var(--q-accent);'>Formula: Return % = (Pₜ - P₀) / P₀ × 100</p>", unsafe_allow_html=True)
                 first_asset = df.iloc[0]
                 # Approximation of P0 from current value and return
                 pt = first_asset.get("Last Price", 0)

@@ -536,7 +536,7 @@ def render(df=None, summary=None, current_assets=None, _user_info=None,
         color: var(--q-text-2);
         font-size: 0.93rem;
         line-height: 1.6;
-        box-shadow: 0 4px 20px rgba(0, 0, 0, 0.4);
+        box-shadow: var(--q-card-shadow);
     }
     .gpt-msg-meta {
         font-size: 0.68rem;

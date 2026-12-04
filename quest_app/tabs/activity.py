@@ -54,21 +54,18 @@ def render(df=None, summary=None, current_assets=None, _user_info=None,
                         hist_df = yf.download(selected_asset_obj.identifier, period="max", progress=False, auto_adjust=True, multi_level_index=False)
 
                     if not hist_df.empty:
+                        _pal = ui_theme.palette()
                         fig = px.line(hist_df, x=hist_df.index, y="Close")
                         fig.update_layout(
                             title=f"Lifetime Price History: {selected_lifetime_asset_name}",
                             xaxis_title="Date", 
                             yaxis_title="Price (₹)", 
                             margin=dict(t=40, b=0, l=0, r=0),
-                            plot_bgcolor="rgba(0,0,0,0)",
-                            paper_bgcolor="rgba(0,0,0,0)",
-                            font=dict(family="Inter", color="#94a3b8")
                         )
                         fig.update_xaxes(showgrid=False)
-                        fig.update_yaxes(showgrid=True, gridwidth=1, gridcolor='rgba(255,255,255,0.05)')
+                        fig.update_yaxes(showgrid=True, gridwidth=1)
 
-                        # Add a beautiful gradient fill
-                        fig.update_traces(line_color='#00ff87', fill='tozeroy', fillcolor='rgba(0, 255, 135, 0.1)')
+                        fig.update_traces(line_color=_pal['pos'], fill='tozeroy', fillcolor=_pal['pos_weak'])
 
                         ui_theme.style_fig(fig)
                         st.plotly_chart(fig, use_container_width=True)

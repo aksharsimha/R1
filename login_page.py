@@ -48,6 +48,7 @@ def _fetch_indices():
 
 
 def render_login_page():
+    import ui_theme
     from auth import (
         login_user, register_user, check_remember_me,
         save_remember_me, add_remembered_account, reset_password, clear_remember_me
@@ -101,6 +102,18 @@ def render_login_page():
     if "show_reset" not in st.session_state:
         st.session_state.show_reset = False
 
+    is_dark = ui_theme.is_dark_mode()
+    left_pane_bg = (
+        "linear-gradient(160deg, #07070e 0%, #0c0c20 30%, #10103a 60%, #0c0c20 100%)"
+        if is_dark else
+        "linear-gradient(160deg, #F8FAFC 0%, #EEF2FF 45%, #E0E7FF 100%)"
+    )
+
+    st.markdown(
+        f"<style>:root {{ --q-login-left-bg: {left_pane_bg}; }}</style>",
+        unsafe_allow_html=True,
+    )
+
     # ══════════════════════════════════════════════════════════════════════════
     # NUCLEAR CSS — Override every Streamlit default & Polish Layout
     # ══════════════════════════════════════════════════════════════════════════
@@ -119,7 +132,7 @@ def render_login_page():
 
         /* ▓▓▓▓▓ TOTAL RESET & FLUSH TOP MARGINS ▓▓▓▓▓ */
         html, body {
-            background: #07070e !important;
+            background: var(--q-bg) !important;
             overflow: hidden !important;
             margin: 0 !important;
             padding: 0 !important;
@@ -127,7 +140,7 @@ def render_login_page():
             max-height: 100vh !important;
         }
         .stApp {
-            background: #07070e !important;
+            background: var(--q-bg) !important;
             margin: 0 !important;
             padding: 0 !important;
             height: 100vh !important;
@@ -236,7 +249,7 @@ def render_login_page():
 
         /* LEFT Column: Brand Gradient */
         div[data-testid="stHorizontalBlock"] > div:first-child {
-            background: linear-gradient(160deg, #07070e 0%, #0c0c20 30%, #10103a 60%, #0c0c20 100%) !important;
+            background: var(--q-login-left-bg) !important;
             height: 100vh !important;
             max-height: 100vh !important;
             overflow: hidden !important;
@@ -247,8 +260,8 @@ def render_login_page():
 
         /* RIGHT Column: Auth Form */
         div[data-testid="stHorizontalBlock"] > div:last-child {
-            background: #0b0b16 !important;
-            border-left: 1px solid rgba(255,255,255,0.04) !important;
+            background: var(--q-surface) !important;
+            border-left: 1px solid var(--q-border) !important;
             height: 100vh !important;
             max-height: 100vh !important;
             overflow: hidden !important;
@@ -348,7 +361,7 @@ def render_login_page():
         .stTextInput label span {
             font-size: 0.68rem !important;
             font-weight: 700 !important;
-            color: #94a3b8 !important;
+            color: var(--q-text-3) !important;
             letter-spacing: 0.7px !important;
             text-transform: uppercase !important;
             margin: 0 !important;
@@ -365,8 +378,8 @@ def render_login_page():
         /* Outer BaseWeb input container — THE ONLY BORDER */
         .stTextInput div[data-baseweb="input"],
         .stTextInput div[data-baseweb="base-input"] {
-            background: rgba(255, 255, 255, 0.03) !important;
-            border: 1px solid rgba(255, 255, 255, 0.09) !important;
+            background: var(--q-surface-2) !important;
+            border: 1px solid var(--q-border-2) !important;
             border-radius: 9px !important;
             padding: 0 12px !important;
             height: 38px !important;
@@ -384,7 +397,7 @@ def render_login_page():
         .stTextInput div[data-baseweb="base-input"]:focus-within {
             border-color: #6366f1 !important;
             box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15) !important;
-            background: rgba(99, 102, 241, 0.02) !important;
+            background: var(--q-surface) !important;
         }
 
         /* Inner input tag — ZERO BORDER, TRANSPARENT */
@@ -396,7 +409,7 @@ def render_login_page():
             border-radius: 0 !important;
             outline: none !important;
             box-shadow: none !important;
-            color: #f1f5f9 !important;
+            color: var(--q-text) !important;
             font-size: 0.84rem !important;
             padding: 0 !important;
             margin: 0 !important;
@@ -404,7 +417,7 @@ def render_login_page():
             width: 100% !important;
         }
         .stTextInput input::placeholder {
-            color: #334155 !important;
+            color: var(--q-text-3) !important;
             font-size: 0.80rem !important;
         }
 
@@ -474,8 +487,8 @@ def render_login_page():
         .stCheckbox {
             margin: 2px 0 6px 0 !important;
         }
-        .stCheckbox label { color: #475569 !important; font-size: 0.74rem !important; }
-        .stCheckbox label span { color: #475569 !important; font-size: 0.74rem !important; }
+        .stCheckbox label { color: var(--q-text-3) !important; font-size: 0.74rem !important; }
+        .stCheckbox label span { color: var(--q-text-3) !important; font-size: 0.74rem !important; }
 
         /* ▓▓▓▓▓ PRIMARY BUTTON (Sign In) ▓▓▓▓▓ */
         div[data-testid="stFormSubmitButton"] > button {
@@ -504,10 +517,10 @@ def render_login_page():
             margin: 2px 0 !important;
         }
         .stButton > button {
-            background: rgba(255,255,255,0.02) !important;
-            border: 1px solid rgba(99,102,241,0.2) !important;
+            background: var(--q-surface-2) !important;
+            border: 1px solid rgba(99,102,241,0.28) !important;
             border-radius: 9px !important;
-            color: #818cf8 !important;
+            color: var(--q-accent) !important;
             font-weight: 500 !important;
             font-size: 0.76rem !important;
             padding: 0 12px !important;
@@ -517,18 +530,18 @@ def render_login_page():
             cursor: pointer !important;
         }
         .stButton > button:hover {
-            background: rgba(99,102,241,0.08) !important;
-            border-color: rgba(99,102,241,0.4) !important;
-            color: #a78bfa !important;
+            background: rgba(99,102,241,0.1) !important;
+            border-color: rgba(99,102,241,0.45) !important;
+            color: #6366f1 !important;
             transform: translateY(-1px) !important;
         }
 
         /* ▓▓▓▓▓ ERROR ALERTS ▓▓▓▓▓ */
         div[data-testid="stAlert"] {
-            background: rgba(239,68,68,0.06) !important;
-            border: 1px solid rgba(239,68,68,0.15) !important;
+            background: var(--q-neg-weak) !important;
+            border: 1px solid var(--q-neg) !important;
             border-radius: 8px !important;
-            color: #fca5a5 !important;
+            color: var(--q-neg) !important;
             padding: 6px 10px !important;
             font-size: 0.74rem !important;
         }
@@ -617,7 +630,7 @@ def render_login_page():
                 overflow: visible !important;
                 padding: 0.5rem 0 2rem !important;
                 border-left: none !important;
-                border-top: 1px solid rgba(255,255,255,0.05) !important;
+                border-top: 1px solid var(--q-border) !important;
             }
 
             /* Inner form container — full width on phones */
@@ -790,14 +803,14 @@ def render_login_page():
                     letter-spacing:-1.5px;
                     margin:0 0 0.3rem 0;
                     line-height:1;
-                    background:linear-gradient(135deg, #ffffff 0%, #94a3b8 100%);
+                    background:linear-gradient(135deg, var(--q-text) 0%, #6366f1 100%);
                     -webkit-background-clip:text;
                     -webkit-text-fill-color:transparent;
                     font-family: 'Inter', sans-serif;
                 ">QUEST</h1>
                 <p class="q-login-tagline" style="
                     font-size:0.68rem;
-                    color:#475569;
+                    color:var(--q-text-3);
                     letter-spacing:2.5px;
                     text-transform:uppercase;
                     margin:0 0 1.6rem 0;
@@ -806,31 +819,31 @@ def render_login_page():
                 ">Quantitative Unified<br>Equity Surveillance Tracker</p>
 
                 <div class="qfade-1 q-login-features" style="display:flex;flex-direction:column;gap:8px;">
-                    <div style="display:flex;align-items:center;gap:12px;padding:10px 14px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.05);border-radius:10px;">
-                        <div style="width:32px;height:32px;border-radius:8px;background:rgba(99,102,241,0.1);display:flex;align-items:center;justify-content:center;font-size:1rem;flex-shrink:0;">📊</div>
+                    <div style="display:flex;align-items:center;gap:12px;padding:10px 14px;background:var(--q-surface);border:1px solid var(--q-border);border-radius:10px;box-shadow:var(--q-card-shadow);">
+                        <div style="width:32px;height:32px;border-radius:8px;background:rgba(99,102,241,0.12);display:flex;align-items:center;justify-content:center;font-size:1rem;flex-shrink:0;">📊</div>
                         <div>
-                            <div style="font-size:0.82rem;font-weight:600;color:#e2e8f0;margin-bottom:1px;">Real-Time Analytics</div>
-                            <div style="font-size:0.72rem;color:#475569;line-height:1.3;">Live P&amp;L, composite risk scoring &amp; market data</div>
+                            <div style="font-size:0.82rem;font-weight:600;color:var(--q-text);margin-bottom:1px;">Real-Time Analytics</div>
+                            <div style="font-size:0.72rem;color:var(--q-text-3);line-height:1.3;">Live P&amp;L, composite risk scoring &amp; market data</div>
                         </div>
                     </div>
-                    <div style="display:flex;align-items:center;gap:12px;padding:10px 14px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.05);border-radius:10px;">
-                        <div style="width:32px;height:32px;border-radius:8px;background:rgba(139,92,246,0.1);display:flex;align-items:center;justify-content:center;font-size:1rem;flex-shrink:0;">🧠</div>
+                    <div style="display:flex;align-items:center;gap:12px;padding:10px 14px;background:var(--q-surface);border:1px solid var(--q-border);border-radius:10px;box-shadow:var(--q-card-shadow);">
+                        <div style="width:32px;height:32px;border-radius:8px;background:rgba(139,92,246,0.12);display:flex;align-items:center;justify-content:center;font-size:1rem;flex-shrink:0;">🧠</div>
                         <div>
-                            <div style="font-size:0.82rem;font-weight:600;color:#e2e8f0;margin-bottom:1px;">Self-Learning Forecasts</div>
-                            <div style="font-size:0.72rem;color:#475569;line-height:1.3;">EWMA predictions that improve with every trade</div>
+                            <div style="font-size:0.82rem;font-weight:600;color:var(--q-text);margin-bottom:1px;">Self-Learning Forecasts</div>
+                            <div style="font-size:0.72rem;color:var(--q-text-3);line-height:1.3;">EWMA predictions that improve with every trade</div>
                         </div>
                     </div>
-                    <div style="display:flex;align-items:center;gap:12px;padding:10px 14px;background:rgba(255,255,255,0.02);border:1px solid rgba(255,255,255,0.05);border-radius:10px;">
-                        <div style="width:32px;height:32px;border-radius:8px;background:rgba(34,211,238,0.1);display:flex;align-items:center;justify-content:center;font-size:1rem;flex-shrink:0;">🔐</div>
+                    <div style="display:flex;align-items:center;gap:12px;padding:10px 14px;background:var(--q-surface);border:1px solid var(--q-border);border-radius:10px;box-shadow:var(--q-card-shadow);">
+                        <div style="width:32px;height:32px;border-radius:8px;background:var(--q-accent-weak);display:flex;align-items:center;justify-content:center;font-size:1rem;flex-shrink:0;">🔐</div>
                         <div>
-                            <div style="font-size:0.82rem;font-weight:600;color:#e2e8f0;margin-bottom:1px;">Isolated &amp; Secure</div>
-                            <div style="font-size:0.72rem;color:#475569;line-height:1.3;">Each user gets their own encrypted portfolio space</div>
+                            <div style="font-size:0.82rem;font-weight:600;color:var(--q-text);margin-bottom:1px;">Isolated &amp; Secure</div>
+                            <div style="font-size:0.72rem;color:var(--q-text-3);line-height:1.3;">Each user gets their own encrypted portfolio space</div>
                         </div>
                     </div>
                 </div>
 
-                <div class="q-login-footer" style="margin-top:1.2rem;padding-top:0.8rem;border-top:1px solid rgba(255,255,255,0.04);">
-                    <div style="font-size:0.65rem;color:#334155;letter-spacing:1px;text-transform:uppercase;font-weight:500;">Built for Indian markets · NSE &amp; BSE</div>
+                <div class="q-login-footer" style="margin-top:1.2rem;padding-top:0.8rem;border-top:1px solid var(--q-border);">
+                    <div style="font-size:0.65rem;color:var(--q-text-3);letter-spacing:1px;text-transform:uppercase;font-weight:500;">Built for Indian markets · NSE &amp; BSE</div>
                 </div>
             </div>
         </div>
@@ -838,6 +851,12 @@ def render_login_page():
 
     # ── RIGHT: Auth Form ─────────────────────────────────────────────────────
     with right:
+        _top_l, _top_r = st.columns([3, 1.3], gap="small")
+        with _top_r:
+            _login_thm_lbl = "☀️ Light" if ui_theme.is_dark_mode() else "🌙 Dark"
+            if st.button(_login_thm_lbl, key="login_theme_toggle_btn", help="Switch between Light and Dark mode", width="stretch"):
+                ui_theme.toggle_theme_mode()
+                st.rerun()
         if st.session_state.show_reset:
             _render_reset(reset_password)
         elif st.session_state.auth_mode == "login":
@@ -907,13 +926,13 @@ def _render_login(login_user, save_remember_me):
     if _idx:
         _chips = []
         for _lbl, _val, _chg in _idx:
-            _c = "#34d399" if _chg >= 0 else "#f87171"
+            _c = "var(--q-pos)" if _chg >= 0 else "var(--q-neg)"
             _arrow = "▲" if _chg >= 0 else "▼"
             _chips.append(
-                f"<div style='display:inline-flex;align-items:center;gap:6px;padding:3px 8px;border:1px solid rgba(255,255,255,0.07);"
-                f"border-radius:6px;background:rgba(255,255,255,0.025);white-space:nowrap;'>"
-                f"<span style='color:#64748b;font-size:0.60rem;letter-spacing:0.4px;font-weight:600;'>{_lbl}</span> "
-                f"<span style='color:#f1f5f9;font-family:monospace;font-size:0.68rem;font-weight:600;'>{_val:,.2f}</span> "
+                f"<div style='display:inline-flex;align-items:center;gap:6px;padding:3px 8px;border:1px solid var(--q-border);"
+                f"border-radius:6px;background:var(--q-surface-2);white-space:nowrap;'>"
+                f"<span style='color:var(--q-text-3);font-size:0.60rem;letter-spacing:0.4px;font-weight:600;'>{_lbl}</span> "
+                f"<span style='color:var(--q-text);font-family:monospace;font-size:0.68rem;font-weight:600;'>{_val:,.2f}</span> "
                 f"<span style='color:{_c};font-family:monospace;font-size:0.65rem;font-weight:600;'>{_arrow} {abs(_chg):.2f}%</span>"
                 f"</div>"
             )
@@ -927,10 +946,10 @@ def _render_login(login_user, save_remember_me):
     _hl, _sub = random.choice(_HEADLINES)
     st.markdown(f"""
     <div class="qfade q-login-header" style="margin-bottom:0.75rem;">
-        <h2 style="font-size:1.30rem;font-weight:700;color:#f1f5f9;margin:0 0 2px 0;letter-spacing:-0.5px;line-height:1.25;">
+        <h2 style="font-size:1.30rem;font-weight:700;color:var(--q-text);margin:0 0 2px 0;letter-spacing:-0.5px;line-height:1.25;">
             {_hl}
         </h2>
-        <p style="font-size:0.75rem;color:#64748b;margin:0;font-weight:400;line-height:1.4;">
+        <p style="font-size:0.75rem;color:var(--q-text-3);margin:0;font-weight:400;line-height:1.4;">
             {_sub}
         </p>
     </div>
@@ -978,9 +997,9 @@ def _render_login(login_user, save_remember_me):
     # Divider
     st.markdown("""
     <div style="display:flex;align-items:center;gap:10px;margin:6px 0 5px 0;">
-        <div style="flex:1;height:1px;background:rgba(255,255,255,0.06);"></div>
-        <span style="font-size:0.65rem;color:#475569;text-transform:uppercase;letter-spacing:2px;font-weight:500;">OR</span>
-        <div style="flex:1;height:1px;background:rgba(255,255,255,0.06);"></div>
+        <div style="flex:1;height:1px;background:var(--q-border);"></div>
+        <span style="font-size:0.65rem;color:var(--q-text-3);text-transform:uppercase;letter-spacing:2px;font-weight:500;">OR</span>
+        <div style="flex:1;height:1px;background:var(--q-border);"></div>
     </div>
     """, unsafe_allow_html=True)
 
@@ -1007,9 +1026,9 @@ def _render_login(login_user, save_remember_me):
     # Exact original Benjamin Graham quote
     st.markdown(
         f"<div class='qfade' style='margin-top:0.8rem;padding:7px 10px;border-left:2px solid #6366f1;"
-        f"background:rgba(255,255,255,0.02);border-radius:0 6px 6px 0;'>"
-        f"<div style='font-size:0.72rem;color:#94a3b8;font-style:italic;line-height:1.35;'>“In the short run the market is a voting machine; in the long run, a weighing machine.”</div>"
-        f"<div style='font-size:0.63rem;color:#475569;margin-top:3px;font-weight:500;'>— Benjamin Graham</div></div>",
+        f"background:var(--q-surface-2);border-radius:0 6px 6px 0;'>"
+        f"<div style='font-size:0.72rem;color:var(--q-text-2);font-style:italic;line-height:1.35;'>“In the short run the market is a voting machine; in the long run, a weighing machine.”</div>"
+        f"<div style='font-size:0.63rem;color:var(--q-text-3);margin-top:3px;font-weight:500;'>— Benjamin Graham</div></div>",
         unsafe_allow_html=True,
     )
 
@@ -1023,29 +1042,29 @@ def _render_signup(register_user, login_user, save_remember_me):
 
     st.markdown("""
     <div style="margin-bottom:0.8rem;">
-        <h2 style="font-size:1.35rem;font-weight:700;color:#f1f5f9;margin:0 0 2px 0;letter-spacing:-0.5px;">
+        <h2 style="font-size:1.35rem;font-weight:700;color:var(--q-text);margin:0 0 2px 0;letter-spacing:-0.5px;">
             Create account
         </h2>
-        <p style="font-size:0.78rem;color:#475569;margin:0;font-weight:400;">
+        <p style="font-size:0.78rem;color:var(--q-text-3);margin:0;font-weight:400;">
             Start tracking your portfolio in seconds
         </p>
     </div>
     """, unsafe_allow_html=True)
 
     with st.form("signup_form", clear_on_submit=False, border=False):
-        st.markdown('<p style="font-size:0.72rem;font-weight:600;color:#64748b;margin:0 0 2px 0;letter-spacing:0.5px;text-transform:uppercase;">Email</p>', unsafe_allow_html=True)
+        st.markdown('<p style="font-size:0.72rem;font-weight:600;color:var(--q-text-3);margin:0 0 2px 0;letter-spacing:0.5px;text-transform:uppercase;">Email</p>', unsafe_allow_html=True)
         email = st.text_input("e", placeholder="your@email.com", key="se", label_visibility="collapsed")
 
-        st.markdown('<p style="font-size:0.72rem;font-weight:600;color:#64748b;margin:6px 0 2px 0;letter-spacing:0.5px;text-transform:uppercase;">Display Name</p>', unsafe_allow_html=True)
+        st.markdown('<p style="font-size:0.72rem;font-weight:600;color:var(--q-text-3);margin:6px 0 2px 0;letter-spacing:0.5px;text-transform:uppercase;">Display Name</p>', unsafe_allow_html=True)
         display_name = st.text_input("d", placeholder="How should we call you?", key="sd", label_visibility="collapsed")
 
-        st.markdown('<p style="font-size:0.72rem;font-weight:600;color:#64748b;margin:6px 0 2px 0;letter-spacing:0.5px;text-transform:uppercase;">Username</p>', unsafe_allow_html=True)
+        st.markdown('<p style="font-size:0.72rem;font-weight:600;color:var(--q-text-3);margin:6px 0 2px 0;letter-spacing:0.5px;text-transform:uppercase;">Username</p>', unsafe_allow_html=True)
         username = st.text_input("u", placeholder="Choose a unique username", key="su", label_visibility="collapsed")
 
-        st.markdown('<p style="font-size:0.72rem;font-weight:600;color:#64748b;margin:6px 0 2px 0;letter-spacing:0.5px;text-transform:uppercase;">Password</p>', unsafe_allow_html=True)
+        st.markdown('<p style="font-size:0.72rem;font-weight:600;color:var(--q-text-3);margin:6px 0 2px 0;letter-spacing:0.5px;text-transform:uppercase;">Password</p>', unsafe_allow_html=True)
         password = st.text_input("p", type="password", placeholder="Min. 6 characters", key="sp", label_visibility="collapsed")
 
-        st.markdown('<p style="font-size:0.72rem;font-weight:600;color:#64748b;margin:6px 0 2px 0;letter-spacing:0.5px;text-transform:uppercase;">Confirm Password</p>', unsafe_allow_html=True)
+        st.markdown('<p style="font-size:0.72rem;font-weight:600;color:var(--q-text-3);margin:6px 0 2px 0;letter-spacing:0.5px;text-transform:uppercase;">Confirm Password</p>', unsafe_allow_html=True)
         confirm = st.text_input("c", type="password", placeholder="Re-enter your password", key="sc", label_visibility="collapsed")
 
         remember = st.checkbox("Remember me on this device", value=True, key="sr")
@@ -1074,9 +1093,9 @@ def _render_signup(register_user, login_user, save_remember_me):
 
     st.markdown("""
     <div style="display:flex;align-items:center;gap:10px;margin:10px 0 8px 0;">
-        <div style="flex:1;height:1px;background:rgba(255,255,255,0.05);"></div>
-        <span style="font-size:0.68rem;color:#334155;text-transform:uppercase;letter-spacing:2px;font-weight:500;">or</span>
-        <div style="flex:1;height:1px;background:rgba(255,255,255,0.05);"></div>
+        <div style="flex:1;height:1px;background:var(--q-border);"></div>
+        <span style="font-size:0.68rem;color:var(--q-text-3);text-transform:uppercase;letter-spacing:2px;font-weight:500;">or</span>
+        <div style="flex:1;height:1px;background:var(--q-border);"></div>
     </div>
     """, unsafe_allow_html=True)
 
@@ -1085,9 +1104,9 @@ def _render_signup(register_user, login_user, save_remember_me):
         st.rerun()
 
     st.markdown("""
-    <div style="display:flex;align-items:center;justify-content:center;gap:6px;margin-top:0.8rem;opacity:0.35;">
-        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="#64748b" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-        <span style="font-size:0.65rem;color:#334155;">Secured with Firebase Authentication</span>
+    <div style="display:flex;align-items:center;justify-content:center;gap:6px;margin-top:0.8rem;opacity:0.6;">
+        <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:var(--q-text-3);"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+        <span style="font-size:0.65rem;color:var(--q-text-3);">Secured with Firebase Authentication</span>
     </div>
     """, unsafe_allow_html=True)
 
@@ -1099,17 +1118,17 @@ def _render_signup(register_user, login_user, save_remember_me):
 def _render_reset(reset_password):
     st.markdown("""
     <div style="margin-bottom:0.8rem;">
-        <h2 style="font-size:1.35rem;font-weight:700;color:#f1f5f9;margin:0 0 2px 0;letter-spacing:-0.5px;">
+        <h2 style="font-size:1.35rem;font-weight:700;color:var(--q-text);margin:0 0 2px 0;letter-spacing:-0.5px;">
             Reset password
         </h2>
-        <p style="font-size:0.78rem;color:#475569;margin:0;font-weight:400;">
+        <p style="font-size:0.78rem;color:var(--q-text-3);margin:0;font-weight:400;">
             We'll send a reset link to your email
         </p>
     </div>
     """, unsafe_allow_html=True)
 
     with st.form("reset_form", clear_on_submit=False, border=False):
-        st.markdown('<p style="font-size:0.72rem;font-weight:600;color:#64748b;margin:0 0 2px 0;letter-spacing:0.5px;text-transform:uppercase;">Email</p>', unsafe_allow_html=True)
+        st.markdown('<p style="font-size:0.72rem;font-weight:600;color:var(--q-text-3);margin:0 0 2px 0;letter-spacing:0.5px;text-transform:uppercase;">Email</p>', unsafe_allow_html=True)
         email = st.text_input("e", placeholder="Enter your email", key="re", label_visibility="collapsed")
 
         submitted = st.form_submit_button("Send Reset Link", use_container_width=True)

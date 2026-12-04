@@ -9,6 +9,19 @@
       <meta name="description" content="Showcase competition rankings with dynamic animated visuals and vibrant backgrounds to engage users and highlight top performers creatively." />
       <meta name="robots" content="noindex, nofollow" />
       <style>html, body { height: 100%; margin: 0; } #root { height: 100%; }</style>
+      <style id="quest-theme-adapter">
+        html[data-theme="light"] body {
+          background: var(--q-bg, #F8FAFC);
+          color: var(--q-text, #0F172A);
+        }
+        html[data-theme="light"] .title-glitch {
+          color: var(--q-text, #0F172A) !important;
+          text-shadow: none !important;
+        }
+        html[data-theme="light"] #quest-profile-modal-overlay {
+          background: rgba(15, 23, 42, 0.55) !important;
+        }
+      </style>
       
       <script type="module" crossorigin>(function(){const r=document.createElement("link").relList;if(r&&r.supports&&r.supports("modulepreload"))return;for(const u of document.querySelectorAll('link[rel="modulepreload"]'))a(u);new MutationObserver(u=>{for(const d of u)if(d.type==="childList")for(const f of d.addedNodes)f.tagName==="LINK"&&f.rel==="modulepreload"&&a(f)}).observe(document,{childList:!0,subtree:!0});function s(u){const d={};return u.integrity&&(d.integrity=u.integrity),u.referrerPolicy&&(d.referrerPolicy=u.referrerPolicy),u.crossOrigin==="use-credentials"?d.credentials="include":u.crossOrigin==="anonymous"?d.credentials="omit":d.credentials="same-origin",d}function a(u){if(u.ep)return;u.ep=!0;const d=s(u);fetch(u.href,d)}})();var _a={exports:{}},oi={},$a={exports:{}},ce={};/**
  * @license React
@@ -364,6 +377,89 @@ Error generating stack: `+c.message+`
             }
           }
         });
+
+        (function initQuestIframeTheme() {
+          const themeCfg = window.__QUEST_THEME__ || {};
+          const mode = themeCfg.mode || document.documentElement.dataset.theme || "dark";
+          document.documentElement.dataset.theme = mode;
+          const pal = themeCfg.palette || {};
+          const rootStyle = document.documentElement.style;
+          Object.entries(pal).forEach(([k, v]) => {
+            rootStyle.setProperty("--q-" + k.replace(/_/g, "-"), v);
+          });
+          if (mode !== "light") return;
+
+          const BG_DARK_SURFACES = new Set([
+            "rgb(6, 7, 15)",
+            "rgba(12, 14, 26, 0.8)",
+            "rgba(12, 14, 26, 0.85)",
+            "rgba(8, 9, 20, 0.9)",
+            "rgba(18, 22, 40, 0.9)",
+          ]);
+          const TEXT_LIGHT_FG = new Set([
+            "rgb(240, 242, 255)",
+            "rgb(232, 234, 240)",
+            "rgb(212, 216, 232)",
+            "rgb(255, 255, 255)",
+          ]);
+          const TEXT_DIM_FG = new Set([
+            "rgb(75, 81, 99)",
+            "rgb(46, 51, 71)",
+            "rgb(58, 63, 82)",
+          ]);
+
+          let applying = false;
+          function applyLightThemeToTree() {
+            if (applying) return;
+            applying = true;
+            try {
+              const root = document.getElementById("root");
+              if (!root) return;
+              const nodes = root.querySelectorAll("[style]");
+              nodes.forEach((el) => {
+                if (el.closest(".boot-screen")) return;
+                const st = el.style;
+                const bg = st.background || "";
+                const bgCol = st.backgroundColor || "";
+                const col = st.color || "";
+
+                if (bg.includes("#06070f") || bg.includes("rgb(6, 7, 15)")) {
+                  if (bg.includes("linear-gradient")) {
+                    st.background = `linear-gradient(160deg, ${pal.bg || "#F8FAFC"} 0%, #EEF2FF 50%, ${pal.bg || "#F8FAFC"} 100%)`;
+                  } else {
+                    st.background = pal.bg || "#F8FAFC";
+                  }
+                } else if (bg.includes("rgba(12, 14, 26, 0.95)") && bg.includes("linear-gradient")) {
+                  st.background = `linear-gradient(90deg, ${pal.accent_weak || "#CCFBF1"} 0%, ${pal.surface || "#FFFFFF"} 100%)`;
+                } else if (BG_DARK_SURFACES.has(bgCol)) {
+                  st.backgroundColor = bgCol.includes("18, 22, 40") ? (pal.surface_2 || "#F1F5F9") : (pal.surface || "#FFFFFF");
+                  if (!st.boxShadow) st.boxShadow = "0 2px 8px rgba(15, 23, 42, 0.06)";
+                }
+
+                const hasGradBg = bg.includes("gradient") || bgCol.includes("123, 47, 255") || bgCol.includes("0, 201, 177");
+                if (TEXT_LIGHT_FG.has(col) && !hasGradBg) {
+                  st.color = col === "rgb(212, 216, 232)" ? (pal.text_2 || "#334155") : (pal.text || "#0F172A");
+                } else if (TEXT_DIM_FG.has(col)) {
+                  st.color = pal.text_3 || "#64748B";
+                } else if (col === "rgb(0, 201, 177)" && !hasGradBg) {
+                  st.color = pal.pos || "#16A34A";
+                } else if ((col === "rgb(255, 47, 107)" || col === "rgb(255, 128, 128)" || col === "rgb(248, 113, 113)") && !hasGradBg) {
+                  st.color = pal.neg || "#DC2626";
+                }
+              });
+            } finally {
+              applying = false;
+            }
+          }
+
+          const rootEl = document.getElementById("root");
+          if (rootEl) {
+            const obs = new MutationObserver(() => applyLightThemeToTree());
+            obs.observe(rootEl, { childList: true, subtree: true, attributes: true, attributeFilter: ["style", "class"] });
+            applyLightThemeToTree();
+          }
+          document.addEventListener("DOMContentLoaded", applyLightThemeToTree);
+        })();
       </script>
 
     </body>

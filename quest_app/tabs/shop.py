@@ -35,7 +35,7 @@ def _gift_dialog(sender: str, sender_coins: int, key: str, title: str, cost: int
         <div style="background:var(--q-surface-2, #18191c);border:1px solid var(--q-border, #262a31);border-radius:12px;padding:14px;margin-bottom:16px;">
             <div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;font-size:0.86rem;">
                 <span style="color:var(--q-text-2, #b7bcc4);">Cost</span>
-                <span style="font-weight:700;color:#fbbf24;">🪙 {cost:,} Quest Coins</span>
+                <span style="font-weight:700;color:var(--q-warn);">🪙 {cost:,} Quest Coins</span>
             </div>
             <div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;font-size:0.86rem;border-top:1px solid var(--q-border, rgba(255,255,255,0.08));margin-top:6px;padding-top:6px;">
                 <span style="color:var(--q-text-2, #b7bcc4);">Your Coin Balance</span>
@@ -122,7 +122,7 @@ def _confirm_nitro_dialog(username: str, user_coins: int, is_extend: bool):
         f"""
         <div style="text-align:center;padding:4px 0 12px;">
             <div style="font-size:2.2rem;margin-bottom:4px;">✨</div>
-            <h3 style="margin:0 0 6px;color:#D4A843;font-weight:700;">{'Extend' if is_extend else 'Upgrade to'} QUEST Nitro</h3>
+            <h3 style="margin:0 0 6px;color:var(--q-warn);font-weight:700;">{'Extend' if is_extend else 'Upgrade to'} QUEST Nitro</h3>
             <p style="font-size:0.86rem;color:var(--q-text-2, #b7bcc4);margin:0;line-height:1.4;">
                 Unlock custom image/GIF banners, glowing profile animations, themes, and the PRO badge for <strong>30 Days</strong>.
             </p>
@@ -134,7 +134,7 @@ def _confirm_nitro_dialog(username: str, user_coins: int, is_extend: bool):
             </div>
             <div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;font-size:0.86rem;">
                 <span style="color:var(--q-text-2, #b7bcc4);">Cost</span>
-                <span style="font-weight:700;color:#fbbf24;">🪙 {cost:,} Quest Coins</span>
+                <span style="font-weight:700;color:var(--q-warn);">🪙 {cost:,} Quest Coins</span>
             </div>
             <div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;font-size:0.86rem;border-top:1px solid var(--q-border, rgba(255,255,255,0.08));margin-top:6px;padding-top:6px;">
                 <span style="color:var(--q-text-2, #b7bcc4);">Current Coin Balance</span>
@@ -142,7 +142,7 @@ def _confirm_nitro_dialog(username: str, user_coins: int, is_extend: bool):
             </div>
             <div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;font-size:0.86rem;border-top:1px dashed var(--q-border, rgba(255,255,255,0.08));margin-top:6px;padding-top:6px;">
                 <span style="color:var(--q-text-2, #b7bcc4);">Balance After Payment</span>
-                <span style="font-weight:700;color:{'#22c55e' if user_coins >= cost else '#ef4444'};">🪙 {max(0, user_coins - cost):,}</span>
+                <span style="font-weight:700;color:{'var(--q-pos)' if user_coins >= cost else 'var(--q-neg)'};">🪙 {max(0, user_coins - cost):,}</span>
             </div>
         </div>
         """,
@@ -194,7 +194,7 @@ def _confirm_entitlement_dialog(username: str, user_coins: int, key: str, title:
             </div>
             <div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;font-size:0.86rem;">
                 <span style="color:var(--q-text-2, #b7bcc4);">Cost</span>
-                <span style="font-weight:700;color:#fbbf24;">🪙 {cost:,} Quest Coins</span>
+                <span style="font-weight:700;color:var(--q-warn);">🪙 {cost:,} Quest Coins</span>
             </div>
             <div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;font-size:0.86rem;border-top:1px solid var(--q-border, rgba(255,255,255,0.08));margin-top:6px;padding-top:6px;">
                 <span style="color:var(--q-text-2, #b7bcc4);">Current Coin Balance</span>
@@ -202,7 +202,7 @@ def _confirm_entitlement_dialog(username: str, user_coins: int, key: str, title:
             </div>
             <div style="display:flex;justify-content:space-between;align-items:center;padding:5px 0;font-size:0.86rem;border-top:1px dashed var(--q-border, rgba(255,255,255,0.08));margin-top:6px;padding-top:6px;">
                 <span style="color:var(--q-text-2, #b7bcc4);">Balance After Payment</span>
-                <span style="font-weight:700;color:{'#22c55e' if user_coins >= cost else '#ef4444'};">🪙 {max(0, user_coins - cost):,}</span>
+                <span style="font-weight:700;color:{'var(--q-pos)' if user_coins >= cost else 'var(--q-neg)'};">🪙 {max(0, user_coins - cost):,}</span>
             </div>
         </div>
         """,
@@ -355,7 +355,7 @@ def render(user_info):
             🛒 Shop
         </h1>
         <div style="background:var(--q-surface-2, #1c1f25); border:1px solid var(--q-border, #262a31); border-radius:9999px; padding:6px 16px; font-weight:600; font-size:0.95rem; color:var(--q-text, #f1f3f5); display:inline-flex; align-items:center; gap:8px; box-shadow:0 1px 3px rgba(0,0,0,0.25);">
-            <span>🪙</span><span style="color:#fbbf24; font-weight:700;">{quest_coins:,}</span>
+            <span>🪙</span><span style="color:var(--q-warn); font-weight:700;">{quest_coins:,}</span>
         </div>
     </div>
     <p style="color:var(--q-text-3, #94a3b8); margin-top:0.15rem; margin-bottom:1.5rem; font-size:0.92rem;">
@@ -388,14 +388,14 @@ def render(user_info):
     with c_nitro:
         with st.container(border=True):
             if nitro_active:
-                badge_html = f"<div style='display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;'><span style='font-size:1.2rem;'>👑</span><span style='font-size:0.72rem;font-weight:700;color:#D4A843;background:rgba(212,168,67,0.15);padding:2px 8px;border-radius:12px;border:1px solid #D4A84355;'>ACTIVE • {nitro_rem_days}d left</span></div>"
+                badge_html = f"<div style='display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;'><span style='font-size:1.2rem;'>👑</span><span style='font-size:0.72rem;font-weight:700;color:var(--q-warn);background:var(--q-warn-weak);padding:2px 8px;border-radius:12px;border:1px solid var(--q-warn);'>ACTIVE • {nitro_rem_days}d left</span></div>"
             else:
-                badge_html = "<div style='display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;'><span style='font-size:1.2rem;'>👑</span><span style='font-size:0.72rem;font-weight:700;color:#fbbf24;background:rgba(251,191,36,0.12);padding:2px 8px;border-radius:12px;border:1px solid #fbbf2444;'>PRO PASS</span></div>"
+                badge_html = "<div style='display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;'><span style='font-size:1.2rem;'>👑</span><span style='font-size:0.72rem;font-weight:700;color:var(--q-warn);background:var(--q-warn-weak);padding:2px 8px;border-radius:12px;border:1px solid var(--q-warn);'>PRO PASS</span></div>"
 
             st.markdown(badge_html, unsafe_allow_html=True)
             st.markdown("<h4 style='margin:0 0 4px;font-size:1.05rem;color:var(--q-text);'>QUEST Nitro</h4>", unsafe_allow_html=True)
             st.markdown("<p style='font-size:0.8rem;color:var(--q-text-3);line-height:1.35;min-height:48px;margin-bottom:8px;'>Custom GIF banners, glowing effects, themes & PRO badge.</p>", unsafe_allow_html=True)
-            st.markdown("<div style='font-weight:700;font-size:0.95rem;color:#fbbf24;margin-bottom:12px;'>🪙 2,500 Coins <span style='font-size:0.75rem;color:var(--q-text-3);font-weight:400;'>/ 30 Days</span></div>", unsafe_allow_html=True)
+            st.markdown("<div style='font-weight:700;font-size:0.95rem;color:var(--q-warn);margin-bottom:12px;'>🪙 2,500 Coins <span style='font-size:0.75rem;color:var(--q-text-3);font-weight:400;'>/ 30 Days</span></div>", unsafe_allow_html=True)
 
             nitro_act_col, nitro_gift_col = st.columns([4, 1])
             if nitro_active:
@@ -419,14 +419,14 @@ def render(user_info):
     with c_adfree:
         with st.container(border=True):
             if adfree_active:
-                badge_html = f"<div style='display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;'><span style='font-size:1.2rem;'>🛡️</span><span style='font-size:0.72rem;font-weight:700;color:#22c55e;background:rgba(34,197,94,0.15);padding:2px 8px;border-radius:12px;border:1px solid #22c55e55;'>ACTIVE • {adfree_rem_days}d left</span></div>"
+                badge_html = f"<div style='display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;'><span style='font-size:1.2rem;'>🛡️</span><span style='font-size:0.72rem;font-weight:700;color:var(--q-pos);background:var(--q-pos-weak);padding:2px 8px;border-radius:12px;border:1px solid var(--q-pos);'>ACTIVE • {adfree_rem_days}d left</span></div>"
             else:
-                badge_html = "<div style='display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;'><span style='font-size:1.2rem;'>🛡️</span><span style='font-size:0.72rem;font-weight:700;color:#38bdf8;background:rgba(56,189,248,0.12);padding:2px 8px;border-radius:12px;border:1px solid #38bdf844;'>AD-FREE</span></div>"
+                badge_html = "<div style='display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;'><span style='font-size:1.2rem;'>🛡️</span><span style='font-size:0.72rem;font-weight:700;color:var(--q-accent);background:var(--q-accent-weak);padding:2px 8px;border-radius:12px;border:1px solid var(--q-accent);'>AD-FREE</span></div>"
 
             st.markdown(badge_html, unsafe_allow_html=True)
             st.markdown("<h4 style='margin:0 0 4px;font-size:1.05rem;color:var(--q-text);'>Ad-Free Tier</h4>", unsafe_allow_html=True)
             st.markdown("<p style='font-size:0.8rem;color:var(--q-text-3);line-height:1.35;min-height:48px;margin-bottom:8px;'>Removes all sponsor banners & promotions across learning modules.</p>", unsafe_allow_html=True)
-            st.markdown("<div style='font-weight:700;font-size:0.95rem;color:#fbbf24;margin-bottom:12px;'>🪙 1,000 Coins <span style='font-size:0.75rem;color:var(--q-text-3);font-weight:400;'>/ 30 Days</span></div>", unsafe_allow_html=True)
+            st.markdown("<div style='font-weight:700;font-size:0.95rem;color:var(--q-warn);margin-bottom:12px;'>🪙 1,000 Coins <span style='font-size:0.75rem;color:var(--q-text-3);font-weight:400;'>/ 30 Days</span></div>", unsafe_allow_html=True)
 
             adfree_act_col, adfree_gift_col = st.columns([4, 1])
             if adfree_active:
@@ -451,14 +451,14 @@ def render(user_info):
         with c_news:
             with st.container(border=True):
                 if news_active:
-                    badge_html = f"<div style='display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;'><span style='font-size:1.2rem;'>📰</span><span style='font-size:0.72rem;font-weight:700;color:#38bdf8;background:rgba(56,189,248,0.15);padding:2px 8px;border-radius:12px;border:1px solid #38bdf855;'>ACTIVE • {news_rem_days}d left</span></div>"
+                    badge_html = f"<div style='display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;'><span style='font-size:1.2rem;'>📰</span><span style='font-size:0.72rem;font-weight:700;color:var(--q-accent);background:var(--q-accent-weak);padding:2px 8px;border-radius:12px;border:1px solid var(--q-accent);'>ACTIVE • {news_rem_days}d left</span></div>"
                 else:
-                    badge_html = "<div style='display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;'><span style='font-size:1.2rem;'>📰</span><span style='font-size:0.72rem;font-weight:700;color:#a855f7;background:rgba(168,85,247,0.12);padding:2px 8px;border-radius:12px;border:1px solid #a855f744;'>PRO INTEL</span></div>"
+                    badge_html = "<div style='display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;'><span style='font-size:1.2rem;'>📰</span><span style='font-size:0.72rem;font-weight:700;color:var(--q-accent);background:var(--q-accent-weak);padding:2px 8px;border-radius:12px;border:1px solid var(--q-accent);'>PRO INTEL</span></div>"
 
                 st.markdown(badge_html, unsafe_allow_html=True)
                 st.markdown("<h4 style='margin:0 0 4px;font-size:1.05rem;color:var(--q-text);'>News Intelligence</h4>", unsafe_allow_html=True)
                 st.markdown("<p style='font-size:0.8rem;color:var(--q-text-3);line-height:1.35;min-height:48px;margin-bottom:8px;'>Institutional sentiment tracking, earnings calendar & 2-yr news archive.</p>", unsafe_allow_html=True)
-                st.markdown("<div style='font-weight:700;font-size:0.95rem;color:#fbbf24;margin-bottom:12px;'>🪙 1,500 Coins <span style='font-size:0.75rem;color:var(--q-text-3);font-weight:400;'>/ 30 Days</span></div>", unsafe_allow_html=True)
+                st.markdown("<div style='font-weight:700;font-size:0.95rem;color:var(--q-warn);margin-bottom:12px;'>🪙 1,500 Coins <span style='font-size:0.75rem;color:var(--q-text-3);font-weight:400;'>/ 30 Days</span></div>", unsafe_allow_html=True)
 
                 if news_active:
                     if st.button("➕ Extend (+30d)", key="btn_store_news_ext", use_container_width=True):
@@ -477,16 +477,16 @@ def render(user_info):
             intl_unlocked = edu_db.is_module_completed("module_5")
 
             if intl_active:
-                badge_html = f"<div style='display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;'><span style='font-size:1.2rem;'>🌐</span><span style='font-size:0.72rem;font-weight:700;color:#22c55e;background:rgba(34,197,94,0.15);padding:2px 8px;border-radius:12px;border:1px solid #22c55e55;'>ACTIVE • {intl_rem_days}d left</span></div>"
+                badge_html = f"<div style='display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;'><span style='font-size:1.2rem;'>🌐</span><span style='font-size:0.72rem;font-weight:700;color:var(--q-pos);background:var(--q-pos-weak);padding:2px 8px;border-radius:12px;border:1px solid var(--q-pos);'>ACTIVE • {intl_rem_days}d left</span></div>"
             elif not intl_unlocked:
                 badge_html = "<div style='display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;'><span style='font-size:1.2rem;'>🌐</span><span style='font-size:0.72rem;font-weight:700;color:var(--q-text-3);background:var(--q-surface-2);padding:2px 8px;border-radius:12px;border:1px solid var(--q-border);'>LOCKED</span></div>"
             else:
-                badge_html = "<div style='display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;'><span style='font-size:1.2rem;'>🌐</span><span style='font-size:0.72rem;font-weight:700;color:#a855f7;background:rgba(168,85,247,0.12);padding:2px 8px;border-radius:12px;border:1px solid #a855f744;'>NEW</span></div>"
+                badge_html = "<div style='display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;'><span style='font-size:1.2rem;'>🌐</span><span style='font-size:0.72rem;font-weight:700;color:var(--q-accent);background:var(--q-accent-weak);padding:2px 8px;border-radius:12px;border:1px solid var(--q-accent);'>NEW</span></div>"
 
             st.markdown(badge_html, unsafe_allow_html=True)
             st.markdown("<h4 style='margin:0 0 4px;font-size:1.05rem;color:var(--q-text);'>US & Global Stocks</h4>", unsafe_allow_html=True)
             st.markdown("<p style='font-size:0.8rem;color:var(--q-text-3);line-height:1.35;min-height:48px;margin-bottom:8px;'>Direct trading access to NASDAQ, NYSE, and international equities.</p>", unsafe_allow_html=True)
-            st.markdown("<div style='font-weight:700;font-size:0.95rem;color:#fbbf24;margin-bottom:12px;'>🪙 3,500 Coins <span style='font-size:0.75rem;color:var(--q-text-3);font-weight:400;'>/ 30 Days</span></div>", unsafe_allow_html=True)
+            st.markdown("<div style='font-weight:700;font-size:0.95rem;color:var(--q-warn);margin-bottom:12px;'>🪙 3,500 Coins <span style='font-size:0.75rem;color:var(--q-text-3);font-weight:400;'>/ 30 Days</span></div>", unsafe_allow_html=True)
 
             if intl_active:
                 if st.button("➕ Extend (+30d)", key="btn_store_intl_ext", use_container_width=True):
@@ -516,7 +516,7 @@ def render(user_info):
     with col1:
         with st.container(border=True):
             st.markdown("<h3 style='text-align:center; margin-top:0.25rem;'>Starter</h3>", unsafe_allow_html=True)
-            st.markdown("<h2 style='text-align:center; color:#38bdf8; margin:0.3rem 0;'>5,000 Coins</h2>", unsafe_allow_html=True)
+            st.markdown("<h2 style='text-align:center; color:var(--q-accent); margin:0.3rem 0;'>5,000 Coins</h2>", unsafe_allow_html=True)
             st.markdown("<p style='text-align:center; color:var(--q-text-3, #94a3b8); font-size:0.9rem;'>for ₹ 500</p>", unsafe_allow_html=True)
             if st.button("Pay ₹ 500", key="buy_500", use_container_width=True):
                 _create_payment_link(500, user_info)
@@ -524,7 +524,7 @@ def render(user_info):
     with col2:
         with st.container(border=True):
             st.markdown("<h3 style='text-align:center; margin-top:0.25rem;'>Pro</h3>", unsafe_allow_html=True)
-            st.markdown("<h2 style='text-align:center; color:#a855f7; margin:0.3rem 0;'>10,000 Coins</h2>", unsafe_allow_html=True)
+            st.markdown("<h2 style='text-align:center; color:var(--q-accent); margin:0.3rem 0;'>10,000 Coins</h2>", unsafe_allow_html=True)
             st.markdown("<p style='text-align:center; color:var(--q-text-3, #94a3b8); font-size:0.9rem;'>for ₹ 1,000</p>", unsafe_allow_html=True)
             if st.button("Pay ₹ 1,000", key="buy_1000", type="primary", use_container_width=True):
                 _create_payment_link(1000, user_info)
@@ -532,7 +532,7 @@ def render(user_info):
     with col3:
         with st.container(border=True):
             st.markdown("<h3 style='text-align:center; margin-top:0.25rem;'>Whale</h3>", unsafe_allow_html=True)
-            st.markdown("<h2 style='text-align:center; color:#fbbf24; margin:0.3rem 0;'>50,000 Coins</h2>", unsafe_allow_html=True)
+            st.markdown("<h2 style='text-align:center; color:var(--q-warn); margin:0.3rem 0;'>50,000 Coins</h2>", unsafe_allow_html=True)
             st.markdown("<p style='text-align:center; color:var(--q-text-3, #94a3b8); font-size:0.9rem;'>for ₹ 5,000</p>", unsafe_allow_html=True)
             if st.button("Pay ₹ 5,000", key="buy_5000", use_container_width=True):
                 _create_payment_link(5000, user_info)
@@ -544,7 +544,7 @@ def render(user_info):
     custom_col1, custom_col2 = st.columns([2, 1])
     with custom_col1:
         custom_amt = st.number_input("Amount (INR)", min_value=500, max_value=100000, value=1500, step=100)
-        st.markdown(f"<p style='color:#34d399;'>You will receive: <b>{int(custom_amt * 10):,} Quest Coins</b></p>", unsafe_allow_html=True)
+        st.markdown(f"<p style='color:var(--q-pos);'>You will receive: <b>{int(custom_amt * 10):,} Quest Coins</b></p>", unsafe_allow_html=True)
     with custom_col2:
         st.markdown("<br>", unsafe_allow_html=True)  # padding for alignment
         if st.button(f"Pay ₹ {custom_amt:,}", key="buy_custom", type="primary", use_container_width=True):

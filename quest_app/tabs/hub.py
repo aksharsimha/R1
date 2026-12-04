@@ -84,7 +84,7 @@ def render(user_info):
 .hub-hero-welcome { font-size: 1.25rem; font-weight: 500; color: var(--q-text-2); margin-bottom: 0.25rem; letter-spacing: -0.2px; }
 .hub-hero-title {
     font-size: 3.4rem; font-weight: 800; letter-spacing: -1px;
-    background: linear-gradient(135deg, #a5f3fc 0%, #93c5fd 30%, #c084fc 70%, #f472b6 100%);
+    background: linear-gradient(135deg, var(--q-text) 0%, var(--q-accent) 100%);
     -webkit-background-clip: text; -webkit-text-fill-color: transparent;
     margin: 0 0 0.4rem 0; line-height: 1.15;
 }
@@ -93,7 +93,7 @@ def render(user_info):
     background: var(--q-surface);
     border: 1px solid var(--q-border); border-radius: 20px;
     padding: 1.6rem 1.6rem 1.4rem 1.6rem;
-    box-shadow: 0 12px 35px -8px rgba(0, 0, 0, 0.45);
+    box-shadow: var(--q-card-shadow);
     transition: all 0.28s ease; position: relative; height: 100%;
     display: flex; flex-direction: column; justify-content: space-between;
 }
@@ -141,21 +141,21 @@ def render(user_info):
 .hub-mini-stat-val { font-size: 1rem; font-weight: 700; color: var(--q-text); }
 div[data-testid="stColumn"]:nth-of-type(1) div.stButton > button[kind="primary"] {
     background: var(--q-accent) !important;
-    color: var(--q-surface) !important; border: none !important; border-radius: 12px !important;
+    color: var(--q-primary-btn-text) !important; border: none !important; border-radius: 12px !important;
     font-weight: 600 !important; font-size: 1rem !important; height: 48px !important;
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25) !important; transition: all 0.25s ease !important;
+    box-shadow: var(--q-card-shadow) !important; transition: all 0.25s ease !important;
 }
 div[data-testid="stColumn"]:nth-of-type(1) div.stButton > button[kind="primary"]:hover {
-    box-shadow: 0 6px 25px rgba(0, 0, 0, 0.35) !important; transform: translateY(-1px) !important;
+    box-shadow: var(--q-popover-shadow) !important; transform: translateY(-1px) !important;
 }
 div[data-testid="stColumn"]:nth-of-type(2) div.stButton > button[kind="primary"] {
     background: var(--q-accent) !important;
-    color: var(--q-surface) !important; border: none !important; border-radius: 12px !important;
+    color: var(--q-primary-btn-text) !important; border: none !important; border-radius: 12px !important;
     font-weight: 600 !important; font-size: 1rem !important; height: 48px !important;
-    box-shadow: 0 4px 20px rgba(0, 0, 0, 0.25) !important; transition: all 0.25s ease !important;
+    box-shadow: var(--q-card-shadow) !important; transition: all 0.25s ease !important;
 }
 div[data-testid="stColumn"]:nth-of-type(2) div.stButton > button[kind="primary"]:hover {
-    box-shadow: 0 6px 25px rgba(0, 0, 0, 0.35) !important; transform: translateY(-1px) !important;
+    box-shadow: var(--q-popover-shadow) !important; transform: translateY(-1px) !important;
 }
 </style>""", unsafe_allow_html=True)
 

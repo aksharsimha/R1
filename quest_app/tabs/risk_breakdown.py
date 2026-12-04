@@ -165,9 +165,9 @@ def render(df=None, summary=None, current_assets=None, _user_info=None,
                                 </div>
                                 <span style="font-family: 'JetBrains Mono', monospace; font-weight: 500; color: {c_color}; font-size: 1.2rem;">{score:.1f}</span>
                             </div>
-                            <p style="color: #cbd5e1; font-size: 0.95rem; line-height: 1.5;">{text}</p>
-                            <div style="background: rgba(0,0,0,0.3); border-radius: 6px; padding: 0.5rem; margin-top: 1rem;">
-                                <code style="color: #38bdf8; font-family: 'JetBrains Mono', monospace; font-size: 0.75rem;">{formula}</code>
+                            <p style="color: var(--q-text-2); font-size: 0.95rem; line-height: 1.5;">{text}</p>
+                            <div style="background: var(--q-surface-2); border: 1px solid var(--q-border); border-radius: 6px; padding: 0.5rem; margin-top: 1rem;">
+                                <code style="color: var(--q-accent); font-family: 'JetBrains Mono', monospace; font-size: 0.75rem;">{formula}</code>
                             </div>
                         </div>
                         """
