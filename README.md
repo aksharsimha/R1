@@ -1,5 +1,7 @@
 # ⚡ QUEST — Quantitative Unified Equity Surveillance Tracker
 
+> ⚠️ **Everyone, and every AI assistant: a very large update (R2) is coming. Read [R2_WARNING.md](R2_WARNING.md) before you change code.**
+
 A personal **investing + planning** web app for the Indian markets (NSE/BSE).
 Track your portfolio, measure its risk, compare stocks like a trader, read the
 news that moves your holdings, plan your week, and talk to **MICHAEL**, an

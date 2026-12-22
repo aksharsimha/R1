@@ -389,6 +389,9 @@ else:
     }
     _sidebar_title = "Games & Education"
     _default_page = edu_db.get_last_education_section()
+    # Education news (T2). Added here, not in the lists above, so it merges cleanly with the R2 bundle.
+    _valid_pages.insert(_valid_pages.index("Library") + 1, "News")
+    _page_labels["News"] = "📰  Market News"
 
 _query_page = st.query_params.get("page", _default_page)
 if _query_page == "Wallet":
@@ -520,6 +523,11 @@ if section == "Learning Path":
 
 if section == "Library":
     import quest_app.tabs.education as tb
+    tb.render(_user_info)
+    st.stop()
+
+if section == "News" and _workspace == "education":
+    import quest_app.tabs.edu_news as tb
     tb.render(_user_info)
     st.stop()
 
