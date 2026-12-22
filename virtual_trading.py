@@ -5,6 +5,7 @@ import base64
 import math
 import os
 import tempfile
+import threading
 import time
 from datetime import datetime, timedelta
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -256,6 +257,23 @@ def load_account(username: str, base_dir: Optional[str] = None) -> dict:
     
     _process_auto_sip(default)
     return default
+
+
+_sip_locks = {}
+
+
+def collect_due_sip(username: str, base_dir: Optional[str] = None) -> float:
+    """Pay any monthly SIP that has come due into the learner's shared balance, once. Returns the amount."""
+    import edu_db
+    with _sip_locks.setdefault(username, threading.Lock()):      # two tabs opening together must not both pay
+        account = load_account(username, base_dir)
+        amount = account.pop("_new_sip_added", 0.0)
+        if amount > 0:
+            save_account(account, username, base_dir)
+            progress = edu_db.load_progress()
+            progress["virtual_balance"] = float(progress.get("virtual_balance", 15000.0)) + amount
+            edu_db.save_progress(progress)
+    return amount
 
 
 def save_account(account: dict, username: str, base_dir: Optional[str] = None) -> dict:

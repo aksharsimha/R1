@@ -15,6 +15,7 @@ import json
 import os
 from datetime import datetime
 
+import user_scope
 import yfinance as yf
 
 # ── Optional Streamlit cache — graceful no-op when running outside Streamlit ──
@@ -31,12 +32,27 @@ except Exception:
 
 # Always write next to this file, regardless of the process CWD
 _HERE = os.path.dirname(os.path.abspath(__file__))
-NEWS_ARCHIVE_FILE = os.path.join(_HERE, "news_archive.json")
+_shared_archive = os.path.join(_HERE, "news_archive.json")
+
+
+class _ArchivePath(os.PathLike):
+    """The archive of whoever this browser session belongs to (see user_scope), worked out each time it is
+    opened; the shared setting outside a session."""
+
+    def __fspath__(self):
+        data_dir = user_scope.current()[0]
+        return os.path.join(data_dir, "news_archive.json") if data_dir else _shared_archive
+
+    def __add__(self, suffix):
+        return os.fspath(self) + suffix
+
+
+NEWS_ARCHIVE_FILE = _ArchivePath()
 
 def set_data_dir(user_dir: str) -> None:
     """Redirect news archive storage to a user-specific directory."""
-    global NEWS_ARCHIVE_FILE
-    NEWS_ARCHIVE_FILE = os.path.join(user_dir, "news_archive.json")
+    global _shared_archive
+    _shared_archive = os.path.join(user_dir, "news_archive.json")
 
 POSITIVE_WORDS = {
     "surge", "surges", "gain", "gains", "profit", "profits", "growth", "jump", "jumps",

@@ -60,7 +60,7 @@ _user_data_dir = os.path.join(_HERE, "users", _username)
 os.makedirs(_user_data_dir, exist_ok=True)
 
 # Hydrate local files from Firestore (pull cloud data → local on each session start)
-if "firebase_hydrated" not in st.session_state:
+if not st.session_state.get("firebase_hydrated"):     # switching account sets it to False
     try:
         firebase_sync.hydrate(_username, _user_data_dir)
     except Exception:
@@ -84,13 +84,7 @@ st.session_state._quest_data_dir = _user_data_dir
 # --- Auto-SIP Check ---
 # Check for any pending virtual SIP deposits on login/reload so balance is globally updated
 import virtual_trading as vt_engine
-_tmp_acc = vt_engine.load_account(_username, _HERE)
-_new_sip = _tmp_acc.pop("_new_sip_added", 0.0)
-if _new_sip > 0:
-    vt_engine.save_account(_tmp_acc, _username, _HERE)
-    _prog = edu_db.load_progress()
-    _prog["virtual_balance"] = float(_prog.get("virtual_balance", 15000.0)) + _new_sip
-    edu_db.save_progress(_prog)
+vt_engine.collect_due_sip(_username, _HERE)
 # ----------------------
 
 HOLDINGS_FILE = os.path.join(_user_data_dir, "holdings.json")
@@ -588,13 +582,13 @@ st.markdown(f"""
 _ANALYSIS_TTL = 180  # seconds
 _now_ts_analysis = time.time()
 _LIGHT_PAGES = ["Planner", "Chat", "Activity", "Shop", "Wallet"]
-_analysis_stale = (
+_analysis_stale = section not in _LIGHT_PAGES and (
     "_analysis_df" not in st.session_state
     or "_analysis_summary" not in st.session_state
     or (_now_ts_analysis - st.session_state.get("_analysis_ts", 0)) > _ANALYSIS_TTL
     # An empty placeholder from a lightweight page must not stand in for the
     # real analysis once the user opens a portfolio page
-    or (st.session_state.get("_analysis_placeholder") and section not in _LIGHT_PAGES)
+    or st.session_state.get("_analysis_placeholder")
 )
 
 # If navigating to lightweight non-portfolio tab and cache is not ready, avoid blocking on fresh scrape
@@ -689,9 +683,10 @@ if (
             """Fetch sentiment for a single asset; returns (asset, result_dict)."""
             return _sa, get_asset_sentiment(_sa.identifier, stock_name=_sa.name, limit=4)
 
-        from concurrent.futures import ThreadPoolExecutor, as_completed
+        from concurrent.futures import as_completed
+        import user_scope
         _t0 = time.time()
-        with ThreadPoolExecutor(max_workers=8) as _sent_pool:
+        with user_scope.pool(8) as _sent_pool:
             _sent_futures = {_sent_pool.submit(_fetch_one_sentiment, _sa): _sa for _sa in _sent_assets}
             for _fut in as_completed(_sent_futures):
                 try:

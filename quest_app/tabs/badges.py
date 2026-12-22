@@ -344,7 +344,6 @@ def get_user_progress_data(user_info: dict | None = None) -> dict:
         uname = "default_user"
 
     _here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-    base_dir = os.path.join(_here, "users")
 
     try:
         tx_list = get_transactions()
@@ -363,7 +362,7 @@ def get_user_progress_data(user_info: dict | None = None) -> dict:
     # Pull Virtual Trading stats
     try:
         import virtual_trading
-        vt_account = virtual_trading.load_account(uname, base_dir)
+        vt_account = virtual_trading.load_account(uname, _here)
         prog['total_trades'] = vt_account.get('metrics', {}).get('total_trades', 0)
         prog['holdings_count'] = len(vt_account.get('holdings', {}))
     except Exception:

@@ -10,6 +10,7 @@ import time
 import pytz
 import yfinance as yf
 import ui_theme
+import user_scope
 from risk_analyzer import AssetType
 from portfolio_ledger import add_asset, remove_asset, update_asset_holdings
 import news_sentiment
@@ -898,12 +899,11 @@ def render(df=None, summary=None, current_assets=None, _user_info=None,
     # Compute per-holding sentiments. Same arguments as main.py's portfolio
     # sentiment pass (limit=4), so these are cache hits rather than 19 fresh
     # news fetches; any misses run in parallel.
-    from concurrent.futures import ThreadPoolExecutor
     _sent_targets = [(getattr(a, "identifier", None), getattr(a, "name", None)) for a in current_assets]
     _sent_targets = [(i, n or i) for i, n in _sent_targets if i]
     statuses = {}
     if _sent_targets:
-        with ThreadPoolExecutor(max_workers=min(8, len(_sent_targets))) as _pool:
+        with user_scope.pool(min(8, len(_sent_targets))) as _pool:
             _results = _pool.map(lambda t: get_asset_sentiment(t[0], stock_name=t[1], limit=4), _sent_targets)
             for (ident, _), sent_res in zip(_sent_targets, _results):
                 statuses[ident] = sent_res.get("status", "Neutral")

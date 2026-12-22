@@ -26,9 +26,9 @@ def _get_relative_time(timestamp_str):
         return "Live"
 
 @st.fragment(run_every=2)
-def _fill_alerts_when_ready(holdings):
-    """Redraw the Hub once the background analysis has the alert count."""
-    if portfolio_cache.peek(holdings):
+def _fill_alerts_when_ready(holdings, since):
+    """Redraw the Hub once the background analysis has the alert count; stop looking after a minute."""
+    if (datetime.now() - since).total_seconds() < 60 and portfolio_cache.peek(holdings):
         st.rerun()
 
 
@@ -79,14 +79,10 @@ def render(user_info):
         ready = portfolio_cache.peek(holdings)
         if ready:
             alerts_count = sum(r["type"] == "warning" for r in generate_recommendations(ready[0], ready[1]))
-            st.session_state.pop("_hub_waiting", None)
         else:
             alerts_count = "…"
             portfolio_cache.warm(holdings)
-            # stop asking after a minute if the market can't be reached
-            waiting = st.session_state.setdefault("_hub_waiting", datetime.now())
-            if (datetime.now() - waiting).total_seconds() < 60:
-                _fill_alerts_when_ready(holdings)
+            _fill_alerts_when_ready(holdings, datetime.now())
 
     markets_count = holdings_count
     watchlist_count = holdings_count

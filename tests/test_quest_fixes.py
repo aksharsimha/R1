@@ -134,6 +134,37 @@ class TwoPeopleOnline(Folders):
                 self.assertEqual(len(warm.call_args[0][0]), n)
 
 
+    def test_news_archive_and_its_helper_threads_stay_with_the_user(self):
+        def page():
+            import os
+            import streamlit as st
+            import news_sentiment, user_scope
+            if "folder" in st.session_state:
+                folder = st.session_state.pop("folder")
+                user_scope.remember(folder, "x")
+                news_sentiment.set_data_dir(folder)
+            with user_scope.pool(2) as pool:
+                st.text(pool.submit(os.fspath, news_sentiment.NEWS_ARCHIVE_FILE).result())
+            st.text(os.fspath(news_sentiment.NEWS_ARCHIVE_FILE))
+        a, b = AppTest.from_function(page), AppTest.from_function(page)
+        a.session_state["folder"], b.session_state["folder"] = self.user("ann"), self.user("bob")
+        a.run(), b.run(), a.run()
+        self.assertFalse(a.exception)
+        self.assertEqual({os.path.basename(os.path.dirname(t.value)) for t in a.text}, {"ann"})
+
+    def test_monthly_sip_is_paid_once_even_with_two_tabs(self):
+        import virtual_trading
+        edu_db.set_data_dir(self.user("ann"), username="ann")
+        account = virtual_trading._default_account()
+        this_month = pd.Timestamp.now().strftime("%Y-%m-01")
+        account["sim_state"]["next_sip_date"] = this_month
+        virtual_trading.save_account(account, "ann", self.root)
+        tabs = [threading.Thread(target=virtual_trading.collect_due_sip, args=("ann", self.root)) for _ in range(6)]
+        [t.start() for t in tabs]
+        [t.join() for t in tabs]
+        self.assertEqual(edu_db.load_progress()["virtual_balance"], 15000.0 + virtual_trading.MONTHLY_SIP)
+
+
 class SharedAnalysis(unittest.TestCase):
     def setUp(self):
         portfolio_cache._kept.clear()
@@ -184,29 +215,33 @@ class DeadPriceSource(unittest.TestCase):
             d.clear()
             self.addCleanup(d.clear)
 
-    def _source(self, answer, took=0.12):
+    def _source(self, knows=(), took=0.12):
         def fetch(symbol):
             fetch.asked.append(symbol)
             time.sleep(took)
-            return answer
-        fetch.asked = []
+            return 10.0 if symbol in fetch.knows else None
+        fetch.asked, fetch.knows = [], set(knows)
         return fetch
 
-    def test_paused_after_misses_then_retested(self):
-        dead = self._source(None)
-        for s in "ABCDEF":
-            nse_live._ask_source(dead, s)
-        self.assertEqual(dead.asked, ["A", "B", "C"])
-        nse_live._source_quiet[dead] = time.time() - 1
-        nse_live._ask_source(dead, "G")
-        nse_live._ask_source(dead, "H")
-        self.assertEqual(dead.asked, ["A", "B", "C", "G"])
+    def _ask(self, source, symbols):
+        return [nse_live._ask_source(source, s) for s in symbols]
 
-    def test_working_or_instant_none_is_never_paused(self):
-        for source in (self._source(10.0), self._source(None, took=0)):
-            for s in "ABCDEF":
-                nse_live._ask_source(source, s)
-            self.assertEqual(len(source.asked), 6)
+    def test_dead_source_is_paused_then_comes_back(self):
+        source = self._source()
+        self._ask(source, "ABCDEF")
+        self.assertEqual(source.asked, ["A", "B", "C", "RELIANCE.NS"])
+        nse_live._source_quiet[source] = time.time() - 1
+        self._ask(source, "GH")                                   # still dead: one test, nobody else waits
+        self.assertEqual(source.asked[4:], ["RELIANCE.NS"])
+        source.knows = {"RELIANCE.NS", "G"}
+        nse_live._source_quiet[source] = time.time() - 1
+        self.assertEqual(self._ask(source, "XG"), [None, 10.0])   # an unknown stock can't use up the test
+
+    def test_healthy_source_is_never_paused_by_unknown_stocks(self):
+        for took in (0.12, 0):
+            source = self._source({"RELIANCE.NS"}, took)
+            self._ask(source, "ABCDEFG")
+            self.assertEqual(nse_live._ask_source(source, "RELIANCE.NS"), 10.0)
 
 
 class ProfileReads(unittest.TestCase):
@@ -229,6 +264,16 @@ class ProfileReads(unittest.TestCase):
             firebase_db.get_user_profile("ann")
         self.assertEqual(self.doc.get.call_count, 1)
         firebase_db.save_avatar("ann", "new")
+        self.assertEqual(firebase_db.get_user_profile("ann")["avatar"], "new")
+
+    def test_a_read_that_started_before_a_write_is_not_kept(self):
+        def slow_get():
+            old = dict(self.store)
+            firebase_db.save_avatar("ann", "new")                 # lands while the read is on its way
+            return mock.Mock(exists=True, to_dict=lambda: old)
+        normal, self.doc.get.side_effect = self.doc.get.side_effect, slow_get
+        firebase_db.get_user_profile("ann")
+        self.doc.get.side_effect = normal
         self.assertEqual(firebase_db.get_user_profile("ann")["avatar"], "new")
 
     def test_callers_cannot_change_the_kept_copy(self):

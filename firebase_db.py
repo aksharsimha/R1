@@ -88,10 +88,13 @@ def get_db():
 # Firestore. A profile read is reused for a few seconds, and every write below forgets them at once.
 _PROFILE_TTL = 3.0
 _profiles: dict = {}
+_profile_writes = 0      # goes up with every write, so a read that began before one is not kept
 
 
 def forget_profiles() -> None:
     """Make the next profile read go to Firestore. Call after writing to a users/ document."""
+    global _profile_writes
+    _profile_writes += 1
     _profiles.clear()
 
 
@@ -281,12 +284,14 @@ def get_user_profile(username: str) -> dict:
     hit = _profiles.get(username)
     if hit and time.monotonic() - hit[0] < _PROFILE_TTL:
         return copy.deepcopy(hit[1])
+    writes = _profile_writes
     db = get_db()
     doc = db.collection("users").document(username).get()
     profile = doc.to_dict() if doc.exists else {"username": username, "display_name": username}
     if len(_profiles) > 500:
         _profiles.clear()
-    _profiles[username] = (time.monotonic(), copy.deepcopy(profile))
+    if writes == _profile_writes:
+        _profiles[username] = (time.monotonic(), copy.deepcopy(profile))
     return profile
 
 
@@ -1375,7 +1380,8 @@ def grant_entitlement(username: str, key: str, duration_days: int = 30, cost_coi
         # 4. Mirror to local edu_db progress
         try:
             import edu_db
-            local_prog = edu_db.load_progress()
+            # only the signed-in user's own file: a gift must not land on the giver too
+            local_prog = edu_db.load_progress() if edu_db._user_name() in (None, username) else None
             if isinstance(local_prog, dict):
                 local_ent = local_prog.get("entitlements", {})
                 if not isinstance(local_ent, dict):

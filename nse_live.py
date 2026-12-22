@@ -634,35 +634,59 @@ def _fetch_nse_direct_price(symbol: str) -> Optional[float]:
 
 
 # A source that keeps answering nothing (robot check, blocked, page changed) costs seconds per stock on
-# every load. After a few misses in a row it is left alone for a while and the next source is used.
+# every load. After a few misses in a row it is tried on a stock it must know: if that fails too, the source
+# is left alone for a while and the next one is used. A stock it simply doesn't list never pauses it.
 SOURCE_PAUSE = 180       # seconds
-SOURCE_MISSES = 3        # misses in a row before the whole source is paused
+SOURCE_MISSES = 3        # misses in a row before the source itself is tested
+SOURCE_TEST_SYMBOL = "RELIANCE.NS"
 _source_lock = threading.Lock()
-_source_misses: Dict[object, int] = {}
+_source_misses: Dict[object, int] = {}      # source, or (source, symbol) -> misses in a row
 _source_quiet: Dict[object, float] = {}     # source, or (source, symbol) -> paused until
 
 
-def _ask_source(fetch, symbol: str):
-    """fetch(symbol), unless that source (or this symbol on it) just failed."""
+def _ask_source(fetch, symbol: str, test_symbol: str = SOURCE_TEST_SYMBOL):
+    """fetch(symbol), unless that source is not answering (or keeps missing this symbol)."""
     now = time.time()
     with _source_lock:
         until = _source_quiet.get(fetch, 0.0)
         if now < until or now < _source_quiet.get((fetch, symbol), 0.0):
             return None
-        if until:                            # pause over: this one call re-tests it, the others keep skipping
+        if until:                            # pause over: this one call tests it, the others keep skipping
             _source_quiet[fetch] = now + SOURCE_PAUSE
+    if until and not _source_answers(fetch, test_symbol):
+        return None
+    start = time.time()
     price = fetch(symbol)
+    slow = time.time() - start > 0.1         # an instant None means "not listed here", which costs nothing
     with _source_lock:
         if price:
             _source_misses[fetch] = 0
-            _source_quiet.pop(fetch, None)
-            _source_quiet.pop((fetch, symbol), None)
-        elif time.time() - now > 0.1:        # an instant None means "not listed here", which costs nothing
-            _source_misses[fetch] = _source_misses.get(fetch, 0) + 1
-            _source_quiet[(fetch, symbol)] = time.time() + SOURCE_PAUSE
-            if _source_misses[fetch] >= SOURCE_MISSES:
-                _source_quiet[fetch] = time.time() + SOURCE_PAUSE
+            _source_misses.pop((fetch, symbol), None)
+            return price
+        if not slow:
+            return price
+        key = (fetch, symbol)
+        _source_misses[key] = _source_misses.get(key, 0) + 1
+        if _source_misses[key] >= 2:         # one miss can be a hiccup
+            _source_quiet[key] = time.time() + SOURCE_PAUSE
+            _source_misses.pop(key)
+        _source_misses[fetch] = _source_misses.get(fetch, 0) + 1
+        if _source_misses[fetch] != SOURCE_MISSES:
+            return price
+    _source_answers(fetch, test_symbol)
     return price
+
+
+def _source_answers(fetch, test_symbol: str) -> bool:
+    """Try the source on a stock it must know, and pause or un-pause it."""
+    ok = bool(fetch(test_symbol))
+    with _source_lock:
+        _source_misses[fetch] = 0
+        if ok:
+            _source_quiet.pop(fetch, None)
+        else:
+            _source_quiet[fetch] = time.time() + SOURCE_PAUSE
+    return ok
 
 
 def prefetch_quotes(tickers: List[str]) -> None:
@@ -731,7 +755,7 @@ def get_realtime_index_quotes() -> Dict[str, Dict[str, float]]:
 
     for label, query in index_queries.items():
         if label not in out:
-            quote = _ask_source(_fetch_google_index, query)
+            quote = _ask_source(_fetch_google_index, query, test_symbol=query)
             if quote:
                 out[label] = quote
 
