@@ -116,6 +116,8 @@ Secrets go in `.streamlit/`:
 - `firebase_key.json` — Firebase service account
 - `firebase_web_api_key.txt` — Firebase Web API key
 - `.streamlit/secrets.toml` → `GROQ_API_KEY = "gsk_..."` (free, from console.groq.com) to power MICHAEL for everyone
+- `.streamlit/secrets.toml` → `[razorpay]` with `key_id` and `key_secret` for coin top-ups. Without them the Shop
+  says top-ups are not set up. Never put these keys in the code.
 
 ## ☁️ Deploy (Streamlit Community Cloud)
 
@@ -125,6 +127,10 @@ Add the same secrets in the app's **Secrets** panel (TOML):
 ```toml
 firebase_web_api_key = "AIza..."
 GROQ_API_KEY = "gsk_..."
+
+[razorpay]
+key_id = "..."
+key_secret = "..."
 
 [firebase]
 type = "service_account"

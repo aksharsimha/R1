@@ -1,12 +1,8 @@
 import streamlit as st
-import datetime as dt
 from datetime import datetime, timezone
 import edu_db
 
-try:
-    import razorpay
-except ImportError:
-    razorpay = None
+import coin_payments
 
 
 def _cached_all_users() -> list:
@@ -276,64 +272,32 @@ def _get_entitlement_info(username: str, key: str) -> tuple[bool, int, str]:
         return False, 0, ""
 
 
+def _credit_returned_payment(username: str) -> None:
+    """Back from Razorpay: the address names the payment link, and Razorpay is asked whether it was paid."""
+    link_id = st.query_params.get("razorpay_payment_link_id")
+    if link_id:
+        try:
+            with st.spinner("Checking your payment with Razorpay..."):
+                coins = coin_payments.credit(username, link_id)
+            if coins:
+                st.balloons()
+                st.success(f"🎉 Payment Successful! You received {coins:,} Quest Coins!")
+            else:
+                st.success("Payment already processed.")
+        except coin_payments.PaymentError as exc:
+            st.error(str(exc))
+            if exc.retry:
+                return                          # keep the address, so a reload asks again
+    for name in ("success", "amt", "razorpay_payment_link_id", "razorpay_payment_id", "razorpay_signature",
+                 "razorpay_payment_link_reference_id", "razorpay_payment_link_status"):
+        st.query_params.pop(name, None)
+
+
 def render(user_info):
     username = user_info.get("username", "") if isinstance(user_info, dict) else ""
-    progress = edu_db.load_progress()
     workspace = st.query_params.get("workspace", "education")
 
-    # Check if we just returned from a successful payment
-    if st.query_params.get("success") == "true":
-        if not st.session_state.get("payment_credited", False):
-            url_amt = st.query_params.get("amt")
-            if url_amt:
-                try:
-                    amount_paid_inr = float(url_amt)
-                except ValueError:
-                    amount_paid_inr = float(st.session_state.get("pending_payment_amount", 500.0))
-            else:
-                amount_paid_inr = float(st.session_state.get("pending_payment_amount", 500.0))
-
-            coins_awarded = int(amount_paid_inr * 10)  # 10x Multiplier!
-
-            current_coins = int(progress.get("quest_coins", 0))
-            try:
-                import firebase_db
-                fb_coins = firebase_db.get_user_quest_coins(username)
-                if fb_coins:
-                    current_coins = fb_coins
-            except Exception:
-                pass
-
-            new_coins = current_coins + coins_awarded
-            progress["quest_coins"] = new_coins
-            edu_db.save_progress(progress)
-
-            if username:
-                try:
-                    import firebase_db
-                    db = firebase_db.get_db()
-                    if db:
-                        db.collection("users").document(username).set({
-                            "quest_coins": new_coins
-                        }, merge=True)
-                        edu_prog = firebase_db.get_edu_progress(username) or {}
-                        edu_prog["quest_coins"] = new_coins
-                        firebase_db.save_edu_progress(username, edu_prog)
-                except Exception:
-                    pass
-
-            st.session_state.payment_credited = True
-            st.session_state.pending_payment_amount = 0.0
-
-            st.balloons()
-            st.success(f"🎉 Payment Successful! You received {coins_awarded:,} Quest Coins!")
-
-            st.query_params.pop("success", None)
-            st.query_params.pop("amt", None)
-        else:
-            st.success("Payment already processed.")
-            st.query_params.pop("success", None)
-            st.query_params.pop("amt", None)
+    _credit_returned_payment(username)
 
     # Fetch live coins balance
     quest_coins = None
@@ -511,6 +475,12 @@ def render(user_info):
     st.markdown("### 🪙 Top up your coins")
     st.markdown("<p style='font-size:0.9rem; color:var(--q-text-3, #94a3b8); margin-bottom:1rem;'>Use Quest Coins to unlock Discord Nitro Themes, US Stocks, and Premium Badges!</p>", unsafe_allow_html=True)
 
+    if not coin_payments.is_ready():
+        st.info("Coin top-ups are not set up yet.")
+        return
+    if coin_payments.is_test_mode():
+        st.caption("Test mode: no real money is taken.")
+
     col1, col2, col3 = st.columns(3)
 
     with col1:
@@ -552,47 +522,14 @@ def render(user_info):
 
 
 def _create_payment_link(amount_inr, user_info):
-    if razorpay is None:
-        st.error("Razorpay SDK is not installed. Please run: pip install razorpay")
-        return
     try:
-        # Initialize Razorpay Client with provided test keys
-        client = razorpay.Client(auth=("rzp_test_TaNK4SlVzf5jfB", "9vb4dFfdUSxs9sZ9PH66XMDc"))
-
-        # Setup redirect URL - preserve current workspace and redirect to page=Shop
-        current_ws = st.query_params.get("workspace", "education")
-        redirect_url = f"http://localhost:8501/?workspace={current_ws}&page=Shop&success=true&amt={amount_inr}"
-
-        user_info_dict = user_info if isinstance(user_info, dict) else {}
-        data = {
-            "amount": amount_inr * 100,  # Razorpay expects paise (multiply by 100)
-            "currency": "INR",
-            "description": f"Top-Up QUEST Coins (₹{amount_inr})",
-            "customer": {
-                "name": user_info_dict.get("display_name", "Test User"),
-                "email": user_info_dict.get("email", "test@example.com"),
-                "contact": "9876543210",
-            },
-            "notify": {
-                "sms": False,
-                "email": False,
-            },
-            "reminder_enable": False,
-            "callback_url": redirect_url,
-            "callback_method": "get",
-        }
-
-        # Save pending amount in session state to credit upon return
-        st.session_state.pending_payment_amount = float(amount_inr)
-        st.session_state.payment_credited = False
-
-        # Generate link
-        payment_link = client.payment_link.create(data)
-        checkout_url = payment_link.get("short_url")
-
+        user_info = user_info if isinstance(user_info, dict) else {}
+        checkout_url = coin_payments.create_link(
+            user_info.get("username", ""), amount_inr, user_info, st.query_params.get("workspace", "education"))
         if checkout_url:
             st.markdown(f'<meta http-equiv="refresh" content="0;url={checkout_url}">', unsafe_allow_html=True)
             st.info(f"Redirecting to secure Razorpay checkout... [Click here if not redirected]({checkout_url})")
-
+    except coin_payments.PaymentError as e:
+        st.error(str(e))
     except Exception as e:
         st.error(f"Failed to create payment link: {str(e)}")
