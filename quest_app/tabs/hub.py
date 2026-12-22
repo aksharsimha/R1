@@ -1,7 +1,8 @@
 import streamlit as st
 import edu_db
-from risk_analyzer import load_holdings, analyze_portfolio
-from portfolio_ledger import HOLDINGS_FILE, get_transactions
+import portfolio_cache
+from risk_analyzer import load_holdings, generate_recommendations
+from portfolio_ledger import holdings_file, get_transactions
 from datetime import datetime
 import pytz
 
@@ -24,8 +25,15 @@ def _get_relative_time(timestamp_str):
     except Exception:
         return "Live"
 
+@st.fragment(run_every=2)
+def _fill_alerts_when_ready(holdings):
+    """Redraw the Hub once the background analysis has the alert count."""
+    if portfolio_cache.peek(holdings):
+        st.rerun()
+
+
 def render(user_info):
-    display_name = user_info.get("display_name", "Thaneer Basha")
+    display_name = user_info.get("display_name", user_info.get("username", "there"))
     
     # ── Real Games & Education Data ───────────────────────────────────────────
     progress = edu_db.load_progress()
@@ -46,7 +54,7 @@ def render(user_info):
 
     # ── Real Professional Portfolio Data ──────────────────────────────────────
     try:
-        holdings = load_holdings(HOLDINGS_FILE)
+        holdings = load_holdings(holdings_file())
     except Exception:
         holdings = []
     
@@ -64,12 +72,21 @@ def render(user_info):
     else:
         last_updated_txt = "Live"
 
-    # Live Alerts & Warnings
-    try:
-        analysis = analyze_portfolio(holdings)
-        alerts_count = len(analysis.get("warnings", [])) + len(analysis.get("recommendations", []))
-    except Exception:
-        alerts_count = 0
+    # Portfolio alerts. The analysis takes seconds, so the Hub never waits for it: it runs in the
+    # background (Overview then opens with it ready) and the count appears when it is done.
+    alerts_count = 0
+    if holdings:
+        ready = portfolio_cache.peek(holdings)
+        if ready:
+            alerts_count = sum(r["type"] == "warning" for r in generate_recommendations(ready[0], ready[1]))
+            st.session_state.pop("_hub_waiting", None)
+        else:
+            alerts_count = "…"
+            portfolio_cache.warm(holdings)
+            # stop asking after a minute if the market can't be reached
+            waiting = st.session_state.setdefault("_hub_waiting", datetime.now())
+            if (datetime.now() - waiting).total_seconds() < 60:
+                _fill_alerts_when_ready(holdings)
 
     markets_count = holdings_count
     watchlist_count = holdings_count

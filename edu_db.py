@@ -1,7 +1,9 @@
+import copy
 import json
 import os
 import threading
 import firebase_sync
+import user_scope
 
 _data_dir = None
 _username = None
@@ -64,15 +66,23 @@ def set_data_dir(data_dir: str, username: str = None):
     global _data_dir, _username
     _data_dir = data_dir
     _username = username
+    user_scope.remember(data_dir, username)
+
+def _user_dir():
+    """This session's own folder (see user_scope); the module setting outside a session."""
+    return user_scope.current()[0] or _data_dir
+
+def _user_name():
+    return user_scope.current()[1] or _username
 
 def _get_filepath() -> str:
-    if not _data_dir:
+    if not _user_dir():
         raise ValueError("edu_db data directory not set. Call set_data_dir first.")
-    return os.path.join(_data_dir, EDU_PROGRESS_FILE)
+    return os.path.join(_user_dir(), EDU_PROGRESS_FILE)
 
 def _get_global_likes_filepath() -> str:
-    if _data_dir:
-        parent = os.path.dirname(_data_dir)
+    if _user_dir():
+        parent = os.path.dirname(_user_dir())
         return os.path.join(parent, "global_video_likes.json")
     return "global_video_likes.json"
 
@@ -100,15 +110,15 @@ def load_progress() -> dict:
     filepath = _get_filepath()
     with _lock:
         if not os.path.exists(filepath):
-            return DEFAULT_PROGRESS.copy()
+            return copy.deepcopy(DEFAULT_PROGRESS)
         try:
             with open(filepath, 'r', encoding='utf-8') as f:
                 data = json.load(f)
-                for k, v in DEFAULT_PROGRESS.items():
+                for k, v in copy.deepcopy(DEFAULT_PROGRESS).items():
                     data.setdefault(k, v)
                 return data
         except Exception:
-            return DEFAULT_PROGRESS.copy()
+            return copy.deepcopy(DEFAULT_PROGRESS)
 
 def get_video_likes(video_id: str) -> tuple[bool, int]:
     """Returns (is_liked_by_current_user, total_live_user_likes)."""
@@ -117,8 +127,8 @@ def get_video_likes(video_id: str) -> tuple[bool, int]:
     global_likes = _load_global_likes()
     users_who_liked = global_likes.get(video_id, [])
     # Also ensure current user is synced
-    if user_liked and _username and _username not in users_who_liked:
-        users_who_liked.append(_username)
+    if user_liked and _user_name() and _user_name() not in users_who_liked:
+        users_who_liked.append(_user_name())
         global_likes[video_id] = users_who_liked
         _save_global_likes(global_likes)
     return (user_liked, len(users_who_liked))
@@ -129,7 +139,7 @@ def toggle_like(video_id: str) -> tuple[bool, int]:
     liked_vids = prog.get("liked_videos", [])
     global_likes = _load_global_likes()
     users_who_liked = global_likes.get(video_id, [])
-    uname = _username or "user"
+    uname = _user_name() or "user"
 
     if video_id in liked_vids:
         liked_vids.remove(video_id)
@@ -210,9 +220,9 @@ def save_progress(data: dict) -> None:
         with open(filepath, 'w', encoding='utf-8') as f:
             json.dump(data, f, indent=4)
 
-    if _username:
+    if _user_name():
         try:
-            firebase_sync.trigger_sync(_username, filepath)
+            firebase_sync.trigger_sync(_user_name(), filepath)
         except Exception as e:
             print(f"Warning: Failed to sync edu progress to Firebase: {e}")
 

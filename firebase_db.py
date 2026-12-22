@@ -10,9 +10,12 @@ Setup:
   2. Or set Streamlit secrets (for cloud deployment)
 """
 
+import copy
+import functools
 import json
 import os
 import threading
+import time
 from datetime import datetime, timezone, timedelta
 import streamlit as st
 import firebase_admin
@@ -81,10 +84,34 @@ def get_db():
     return _db
 
 
+# One click asks for the same profile up to ten times (coins, premium, badge, online dot...), each a trip to
+# Firestore. A profile read is reused for a few seconds, and every write below forgets them at once.
+_PROFILE_TTL = 3.0
+_profiles: dict = {}
+
+
+def forget_profiles() -> None:
+    """Make the next profile read go to Firestore. Call after writing to a users/ document."""
+    _profiles.clear()
+
+
+def _changes_profile(write):
+    """Forget remembered profiles before a write (it must decide on fresh data) and after it."""
+    @functools.wraps(write)
+    def wrapped(*args, **kwargs):
+        forget_profiles()
+        try:
+            return write(*args, **kwargs)
+        finally:
+            forget_profiles()
+    return wrapped
+
+
 # ──────────────────────────────────────────────────────────────────────────────
 # Auth — User Management
 # ──────────────────────────────────────────────────────────────────────────────
 
+@_changes_profile
 def create_user(email: str, password: str, display_name: str, username: str) -> tuple[bool, str, dict | None]:
     """
     Create a new user via Firebase Auth + Firestore profile.
@@ -251,11 +278,19 @@ def get_user_profile(username: str) -> dict:
     """Read a complete user profile, returning useful defaults when absent."""
     if not username or not username.strip():
         return {"username": "", "display_name": ""}
+    hit = _profiles.get(username)
+    if hit and time.monotonic() - hit[0] < _PROFILE_TTL:
+        return copy.deepcopy(hit[1])
     db = get_db()
     doc = db.collection("users").document(username).get()
-    return doc.to_dict() if doc.exists else {"username": username, "display_name": username}
+    profile = doc.to_dict() if doc.exists else {"username": username, "display_name": username}
+    if len(_profiles) > 500:
+        _profiles.clear()
+    _profiles[username] = (time.monotonic(), copy.deepcopy(profile))
+    return profile
 
 
+@_changes_profile
 def set_user_presence(username: str) -> bool:
     """Record the latest heartbeat for a signed-in user."""
     if not username or not get_db():
@@ -316,6 +351,7 @@ def _within_profile_cooldown(profile: dict, field: str) -> bool:
     return (datetime.now(timezone.utc) - value).total_seconds() < 86400
 
 
+@_changes_profile
 def update_display_name(username: str, display_name: str) -> tuple[bool, str]:
     """Update the display name in Firebase Auth and the Firestore profile."""
     name = display_name.strip()
@@ -327,6 +363,7 @@ def update_display_name(username: str, display_name: str) -> tuple[bool, str]:
     return True, "Display name updated."
 
 
+@_changes_profile
 def update_profile(username: str, display_name: str, summary: str) -> tuple[bool, str]:
     """Update the editable public profile fields."""
     name = display_name.strip()
@@ -352,6 +389,7 @@ def update_password(username: str, current_password: str, new_password: str) -> 
     return True, "Password changed successfully."
 
 
+@_changes_profile
 def update_phone(username: str, password: str, phone: str) -> tuple[bool, str]:
     """Save a verified phone number to the user's profile."""
     profile = get_user_profile(username)
@@ -363,6 +401,7 @@ def update_phone(username: str, password: str, phone: str) -> tuple[bool, str]:
     return True, "Phone number updated."
 
 
+@_changes_profile
 def update_email(username: str, password: str, new_email: str) -> tuple[bool, str]:
     """Change email after password verification and send a verification link."""
     import re
@@ -395,6 +434,7 @@ def update_email(username: str, password: str, new_email: str) -> tuple[bool, st
     return True, "Email updated. Check your new inbox for the verification link."
 
 
+@_changes_profile
 def update_username(username: str, password: str, new_username: str) -> tuple[bool, str, dict | None]:
     """Change username and move the profile's data documents."""
     import re
@@ -429,6 +469,7 @@ def update_username(username: str, password: str, new_username: str) -> tuple[bo
     }
 
 
+@_changes_profile
 def save_avatar(username: str, avatar_data: str | None) -> None:
     """Store or remove a small base64 avatar in the profile document."""
     if not username:
@@ -641,6 +682,7 @@ def get_edu_progress(username: str) -> dict:
     return {}
 
 
+@_changes_profile
 def save_edu_progress(username: str, progress: dict):
     """Save education progress to Firestore and update user profile with XP summary."""
     db = get_db()
@@ -788,6 +830,7 @@ def get_user_quest_coins(username: str) -> int:
         return 0
 
 
+@_changes_profile
 def deduct_user_quest_coins(username: str, amount: int) -> tuple[bool, int, str]:
     """Deduct Quest Coins from user account. Returns (success, new_balance, message)."""
     if not username or amount <= 0:
@@ -867,6 +910,7 @@ def get_premium_status(username: str) -> dict:
                     "is_pro": False,
                     "banner_customization": {"isPremium": False},
                 }, merge=True)
+                forget_profiles()
                 return {
                     "is_active": False,
                     "expires_at": exp_dt,
@@ -952,6 +996,7 @@ def get_premium_trial_status(username: str, trial_seconds: int = 300) -> dict:
         return {"started": False, "is_active": False, "is_expired": False, "seconds_remaining": 0, "started_at": None}
 
 
+@_changes_profile
 def start_premium_trial(username: str) -> tuple[bool, str, dict]:
     """
     Start the 5-minute one-time free Premium preview trial for a user.
@@ -985,6 +1030,7 @@ def start_premium_trial(username: str) -> tuple[bool, str, dict]:
         return False, f"Failed to start trial: {e}", {}
 
 
+@_changes_profile
 def upgrade_user_to_premium(username: str, duration_days: int = 30, cost_coins: int = 1000) -> tuple[bool, str, dict]:
     """
     Upgrade or extend user to Premium for duration_days by deducting cost_coins.
@@ -1048,6 +1094,7 @@ def is_user_pro(username: str) -> bool:
         return False
 
 
+@_changes_profile
 def set_pro_status(username: str, is_pro: bool = True) -> bool:
     """Set Pro subscription status in Firestore."""
     if not username:
@@ -1113,6 +1160,7 @@ def get_banner_customization(username: str) -> dict:
         return dict(_DEFAULT_BANNER_CONFIG)
 
 
+@_changes_profile
 def save_banner_customization(username: str, data: dict) -> bool:
     """Save banner customization dict to Firestore user document and sync across schemas."""
     if not username or not username.strip():
@@ -1166,7 +1214,8 @@ def get_user_entitlements(username: str) -> dict:
     # 1. Local edu_db baseline / offline check
     try:
         import edu_db
-        local_prog = edu_db.load_progress()
+        # the local file is the signed-in user's: never read it as someone else's passes
+        local_prog = edu_db.load_progress() if edu_db._user_name() in (None, username) else {}
         if isinstance(local_prog, dict):
             local_ent = local_prog.get("entitlements", {})
             if isinstance(local_ent, dict):
@@ -1236,6 +1285,7 @@ def has_entitlement(username: str, key: str) -> bool:
         return False
 
 
+@_changes_profile
 def grant_entitlement(username: str, key: str, duration_days: int = 30, cost_coins: int = 0) -> tuple[bool, str, dict]:
     """
     Grant or extend an entitlement for duration_days by deducting cost_coins via deduct_user_quest_coins().

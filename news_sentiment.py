@@ -149,8 +149,7 @@ def get_market_breadth_data() -> dict:
     closes_text = "Closes 3:30 PM" if is_open else "Opens 9:15 AM"
 
     # NIFTY and SENSEX real-time / yfinance cache
-    nifty = {"last": 24834.85, "chg": 0.78, "chg_abs": 192.50}
-    sensex = {"last": 81330.56, "chg": 0.81, "chg_abs": 654.35}
+    nifty = sensex = None      # None = no live value; never show an invented one
     # Live FYERS index values first (instant, no delay); yfinance below otherwise
     try:
         live = _nse.get_realtime_index_quotes()
@@ -194,12 +193,6 @@ def get_market_breadth_data() -> dict:
         "is_open": is_open,
         "nifty": nifty,
         "sensex": sensex,
-        "advances": 1243,
-        "advances_pct": 62,
-        "declines": 678,
-        "declines_pct": 34,
-        "unchanged": 79,
-        "unchanged_pct": 4,
     }
 
 

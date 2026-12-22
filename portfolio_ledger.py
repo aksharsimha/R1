@@ -2,6 +2,7 @@ import json
 import os
 import sys
 from datetime import datetime
+import user_scope
 from risk_analyzer import Asset, load_holdings, save_holdings
 from adaptive_engine import update_after_actual, adaptive_forecast
 
@@ -13,25 +14,40 @@ TRANSACTIONS_FILE = os.path.join(_HERE, "transactions_log.json")
 
 _SYNC_USERNAME = None  # Set by set_data_dir for Firebase sync
 
+def _user_file(name: str) -> str:
+    """This session's own copy of a ledger file (see user_scope); the module setting outside a session."""
+    data_dir = user_scope.current()[0]
+    if data_dir:
+        return os.path.join(data_dir, name)
+    return {"holdings.json": HOLDINGS_FILE, "transactions_log.json": TRANSACTIONS_FILE,
+            "predictions_log.json": PREDICTIONS_FILE}[name]
+
+def holdings_file() -> str:
+    """Path of the current user's holdings. Ask each time; never keep it at import."""
+    return _user_file("holdings.json")
+
+def _sync_username():
+    return user_scope.current()[1] or _SYNC_USERNAME
+
 def _sync_holdings():
-    if _SYNC_USERNAME:
+    if _sync_username():
         try:
             from firebase_sync import sync_holdings
-            sync_holdings(_SYNC_USERNAME, HOLDINGS_FILE)
+            sync_holdings(_sync_username(), holdings_file())
         except Exception: pass
 
 def _sync_transactions():
-    if _SYNC_USERNAME:
+    if _sync_username():
         try:
             from firebase_sync import sync_transactions
-            sync_transactions(_SYNC_USERNAME, TRANSACTIONS_FILE)
+            sync_transactions(_sync_username(), _user_file("transactions_log.json"))
         except Exception: pass
 
 def _sync_predictions():
-    if _SYNC_USERNAME:
+    if _sync_username():
         try:
             from firebase_sync import sync_predictions
-            sync_predictions(_SYNC_USERNAME, PREDICTIONS_FILE)
+            sync_predictions(_sync_username(), _user_file("predictions_log.json"))
         except Exception: pass
 
 def set_data_dir(user_dir: str, username: str = None) -> None:
@@ -42,6 +58,7 @@ def set_data_dir(user_dir: str, username: str = None) -> None:
     PREDICTIONS_FILE  = os.path.join(user_dir, "predictions_log.json")
     if username:
         _SYNC_USERNAME = username
+    user_scope.remember(user_dir, username)
 
 
 def _safe_write_json(filepath: str, data) -> bool:
@@ -67,9 +84,9 @@ def _safe_write_json(filepath: str, data) -> bool:
         return False
 
 def get_transactions():
-    if not os.path.exists(TRANSACTIONS_FILE):
+    if not os.path.exists(_user_file("transactions_log.json")):
         return []
-    with open(TRANSACTIONS_FILE, "r", encoding="utf-8") as f:
+    with open(_user_file("transactions_log.json"), "r", encoding="utf-8") as f:
         try:
             return json.load(f)
         except:
@@ -84,7 +101,7 @@ def log_transaction(action: str, asset_name: str, amount: float, details: str):
         "amount": amount,
         "details": details
     })
-    with open(TRANSACTIONS_FILE, "w") as f:
+    with open(_user_file("transactions_log.json"), "w") as f:
         json.dump(txs, f, indent=2)
     _sync_transactions()
 
@@ -95,7 +112,7 @@ def update_asset_holdings(asset_name: str, new_invested: float, new_quantity: fl
     if new_invested <= 0 or new_quantity <= 0:
         raise ValueError("Invested amount and quantity must be greater than zero.")
         
-    holdings = load_holdings(HOLDINGS_FILE) if os.path.exists(HOLDINGS_FILE) else []
+    holdings = load_holdings(holdings_file()) if os.path.exists(holdings_file()) else []
     found = False
     old_amt = 0.0
     for h in holdings:
@@ -124,7 +141,7 @@ def update_asset_holdings(asset_name: str, new_invested: float, new_quantity: fl
             break
 
     if found:
-        save_holdings(holdings, HOLDINGS_FILE)
+        save_holdings(holdings, holdings_file())
         _sync_holdings()
         log_transaction("UPDATE_HOLDINGS", asset_name, new_invested, f"Invested: Rs.{new_invested:,.2f}, Qty: {new_quantity}")
         return True
@@ -138,7 +155,7 @@ def update_asset_percentage(asset_name: str, target_percentage: float):
     if target_percentage >= 1.0 or target_percentage < 0.0:
         raise ValueError("Percentage must be between 0.0 and 0.99")
 
-    holdings = load_holdings(HOLDINGS_FILE) if os.path.exists(HOLDINGS_FILE) else []
+    holdings = load_holdings(holdings_file()) if os.path.exists(holdings_file()) else []
 
     # Find asset
     asset = None
@@ -159,7 +176,7 @@ def update_asset_percentage(asset_name: str, target_percentage: float):
         new_amount = (target_percentage * total_other) / (1.0 - target_percentage)
 
     asset.amount = new_amount
-    save_holdings(holdings, HOLDINGS_FILE)
+    save_holdings(holdings, holdings_file())
     _sync_holdings()
     log_transaction("UPDATE_PERCENTAGE", asset_name, new_amount, f"Changed from Rs.{old_amount:,.2f} to Rs.{new_amount:,.2f} (Target: {target_percentage*100:.1f}%)")
     return True
@@ -168,7 +185,7 @@ def add_asset(name: str, asset_type: str, identifier: str, amount: float, quanti
     if amount <= 0 or quantity <= 0:
         raise ValueError("Invested amount and quantity must be greater than zero.")
         
-    holdings = load_holdings(HOLDINGS_FILE) if os.path.exists(HOLDINGS_FILE) else []
+    holdings = load_holdings(holdings_file()) if os.path.exists(holdings_file()) else []
     for h in holdings:
         if h.name == name:
             return False # Already exists
@@ -197,18 +214,18 @@ def add_asset(name: str, asset_type: str, identifier: str, amount: float, quanti
         raise ValueError(f"Invalid identifier or unable to fetch market data for {identifier}: {e}")
 
     holdings.append(new_asset)
-    save_holdings(holdings, HOLDINGS_FILE)
+    save_holdings(holdings, holdings_file())
     _sync_holdings()
     log_transaction("ADD_ASSET", name, amount, f"Added new asset (Type: {asset_type}, ID: {identifier}, Qty: {quantity})")
     return True
 
 def remove_asset(asset_name: str):
-    holdings = load_holdings(HOLDINGS_FILE) if os.path.exists(HOLDINGS_FILE) else []
+    holdings = load_holdings(holdings_file()) if os.path.exists(holdings_file()) else []
     old_len = len(holdings)
     holdings = [h for h in holdings if h.name != asset_name]
 
     if len(holdings) < old_len:
-        save_holdings(holdings, HOLDINGS_FILE)
+        save_holdings(holdings, holdings_file())
         _sync_holdings()
         log_transaction("REMOVE_ASSET", asset_name, 0.0, "Asset removed from portfolio")
         return True
@@ -218,9 +235,9 @@ def remove_asset(asset_name: str):
 PREDICTIONS_FILE = os.path.join(_HERE, "predictions_log.json")
 
 def get_predictions():
-    if not os.path.exists(PREDICTIONS_FILE):
+    if not os.path.exists(_user_file("predictions_log.json")):
         return []
-    with open(PREDICTIONS_FILE, "r", encoding="utf-8") as f:
+    with open(_user_file("predictions_log.json"), "r", encoding="utf-8") as f:
         try:
             return json.load(f)
         except:
@@ -255,7 +272,7 @@ def save_daily_prediction(
             "variance_reason": None,
             "base_close": base_close,   # V0 that generated this prediction
         })
-    _safe_write_json(PREDICTIONS_FILE, preds)
+    _safe_write_json(_user_file("predictions_log.json"), preds)
     _sync_predictions()
 
 
@@ -291,7 +308,7 @@ def confirm_manual_close(target_date: str, actual_close: float) -> bool:
             break
 
     if updated:
-        _safe_write_json(PREDICTIONS_FILE, preds)
+        _safe_write_json(_user_file("predictions_log.json"), preds)
     return updated
 
 
@@ -446,7 +463,7 @@ def evaluate_past_predictions(
                 changed = True
 
     if changed:
-        _safe_write_json(PREDICTIONS_FILE, preds)
+        _safe_write_json(_user_file("predictions_log.json"), preds)
 
     # ── EWMA: run catch-up for every graded entry not yet in learning_log ────
     # Handles both entries just graded above AND any previously missed entries.
@@ -485,7 +502,7 @@ def evaluate_past_predictions(
                     next_entry["expected_val"]    = fc["predicted_val"]
                     next_entry["expected_change"] = fc["predicted_val"] - current_v
                     next_entry["base_close"]      = current_v
-                    _safe_write_json(PREDICTIONS_FILE, preds)
+                    _safe_write_json(_user_file("predictions_log.json"), preds)
                     print(
                         f"[Cascade] Recalculated {next_entry['target_date']} -> "
                         f"Rs.{fc['predicted_val']:,.2f} "

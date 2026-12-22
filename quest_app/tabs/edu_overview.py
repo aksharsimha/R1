@@ -180,8 +180,8 @@ def _render_ad_banner(slot_id: str):
         uname = None
         if "user_info" in st.session_state and isinstance(st.session_state.user_info, dict):
             uname = st.session_state.user_info.get("username")
-        if not uname and hasattr(edu_db, "_username") and edu_db._username:
-            uname = edu_db._username
+        if not uname:
+            uname = edu_db._user_name()
         if not uname:
             uname = st.session_state.get("username")
 

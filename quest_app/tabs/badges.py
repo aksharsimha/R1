@@ -21,7 +21,7 @@ import streamlit as st
 
 import edu_db
 import ui_theme
-from portfolio_ledger import get_transactions, load_holdings, HOLDINGS_FILE
+from portfolio_ledger import get_transactions, load_holdings, holdings_file
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -352,7 +352,7 @@ def get_user_progress_data(user_info: dict | None = None) -> dict:
         tx_list = []
 
     try:
-        holdings = load_holdings(HOLDINGS_FILE) if os.path.exists(HOLDINGS_FILE) else []
+        holdings = load_holdings(holdings_file()) if os.path.exists(holdings_file()) else []
     except Exception:
         holdings = []
 

@@ -1,9 +1,11 @@
+import copy
 import json
 import os
 import threading
 import time
 import uuid
 import firebase_sync
+import user_scope
 from edu_db import add_virtual_balance
 
 _data_dir = None
@@ -70,11 +72,19 @@ def set_data_dir(data_dir: str, username: str = None):
     global _data_dir, _username
     _data_dir = data_dir
     _username = username
+    user_scope.remember(data_dir, username)
+
+def _user_dir():
+    """This session's own folder (see user_scope); the module setting outside a session."""
+    return user_scope.current()[0] or _data_dir
+
+def _user_name():
+    return user_scope.current()[1] or _username
 
 def _get_filepath() -> str:
-    if not _data_dir:
+    if not _user_dir():
         raise ValueError("tax_detective_db data directory not set. Call set_data_dir first.")
-    return os.path.join(_data_dir, TAX_DETECTIVE_FILE)
+    return os.path.join(_user_dir(), TAX_DETECTIVE_FILE)
 
 DEFAULT_STATE = {
     "attempts": {},
@@ -86,15 +96,15 @@ def _load_state() -> dict:
     filepath = _get_filepath()
     with _lock:
         if not os.path.exists(filepath):
-            return DEFAULT_STATE.copy()
+            return copy.deepcopy(DEFAULT_STATE)
         try:
             with open(filepath, 'r', encoding='utf-8') as f:
                 data = json.load(f)
-                for k, v in DEFAULT_STATE.items():
+                for k, v in copy.deepcopy(DEFAULT_STATE).items():
                     data.setdefault(k, v)
                 return data
         except Exception:
-            return DEFAULT_STATE.copy()
+            return copy.deepcopy(DEFAULT_STATE)
 
 def _save_state(data: dict) -> None:
     filepath = _get_filepath()
@@ -102,9 +112,9 @@ def _save_state(data: dict) -> None:
         with open(filepath, 'w', encoding='utf-8') as f:
             json.dump(data, f, indent=4)
             
-    if _username:
+    if _user_name():
         try:
-            firebase_sync.trigger_sync(_username, filepath)
+            firebase_sync.trigger_sync(_user_name(), filepath)
         except Exception as e:
             print(f"Warning: Failed to sync tax detective state to Firebase: {e}")
 

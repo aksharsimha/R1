@@ -557,7 +557,7 @@ def _fetch_google_finance_price(symbol: str) -> Optional[float]:
     # Standard exchange queries
     queries.extend([f"{clean_sym}:NSE", f"{clean_sym}:BOM"])
 
-    for q in queries:
+    for q in dict.fromkeys(queries):
         url = f"https://www.google.com/finance/quote/{q}"
         try:
             resp = requests.get(
@@ -633,6 +633,38 @@ def _fetch_nse_direct_price(symbol: str) -> Optional[float]:
     return None
 
 
+# A source that keeps answering nothing (robot check, blocked, page changed) costs seconds per stock on
+# every load. After a few misses in a row it is left alone for a while and the next source is used.
+SOURCE_PAUSE = 180       # seconds
+SOURCE_MISSES = 3        # misses in a row before the whole source is paused
+_source_lock = threading.Lock()
+_source_misses: Dict[object, int] = {}
+_source_quiet: Dict[object, float] = {}     # source, or (source, symbol) -> paused until
+
+
+def _ask_source(fetch, symbol: str):
+    """fetch(symbol), unless that source (or this symbol on it) just failed."""
+    now = time.time()
+    with _source_lock:
+        until = _source_quiet.get(fetch, 0.0)
+        if now < until or now < _source_quiet.get((fetch, symbol), 0.0):
+            return None
+        if until:                            # pause over: this one call re-tests it, the others keep skipping
+            _source_quiet[fetch] = now + SOURCE_PAUSE
+    price = fetch(symbol)
+    with _source_lock:
+        if price:
+            _source_misses[fetch] = 0
+            _source_quiet.pop(fetch, None)
+            _source_quiet.pop((fetch, symbol), None)
+        elif time.time() - now > 0.1:        # an instant None means "not listed here", which costs nothing
+            _source_misses[fetch] = _source_misses.get(fetch, 0) + 1
+            _source_quiet[(fetch, symbol)] = time.time() + SOURCE_PAUSE
+            if _source_misses[fetch] >= SOURCE_MISSES:
+                _source_quiet[fetch] = time.time() + SOURCE_PAUSE
+    return price
+
+
 def prefetch_quotes(tickers: List[str]) -> None:
     """Warm the FYERS tick table for many tickers with one batched request.
 
@@ -655,6 +687,25 @@ def _fyers_quotes(tickers: List[str]) -> Dict[str, dict]:
 # =====================================================================
 # Real-Time Benchmark Indices
 # =====================================================================
+def _fetch_google_index(query: str) -> Optional[Dict[str, float]]:
+    """{'last', 'chg'} of an index from Google Finance, or None."""
+    try:
+        resp = requests.get(f"https://www.google.com/finance/quote/{query}", headers=BROWSER_HEADERS, timeout=3.5)
+        if resp.status_code != 200:
+            return None
+        price = _extract_google_finance_price(resp.text)
+        if not price:
+            return None
+        soup = BeautifulSoup(resp.text, "html.parser")
+        chg_el = soup.select_one("div.JwPp0e") or soup.select_one("span.CldjBe")
+        m_chg = re.search(r"([+-]?[\d.]+)%", chg_el.text) if chg_el else None
+        # Google's markup changes; when the % can't be read, leave the
+        # index to the yfinance fallback rather than showing a fake 0.00%
+        return {"last": price, "chg": float(m_chg.group(1))} if m_chg else None
+    except Exception:
+        return None
+
+
 def get_realtime_index_quotes() -> Dict[str, Dict[str, float]]:
     """Fetch real-time index values for NIFTY 50 and SENSEX.
     
@@ -679,28 +730,10 @@ def get_realtime_index_quotes() -> Dict[str, Dict[str, float]]:
             out[label] = {"last": q["ltp"], "chg": chg or 0.0}
 
     for label, query in index_queries.items():
-        if label in out:
-            continue
-        try:
-            url = f"https://www.google.com/finance/quote/{query}"
-            resp = requests.get(url, headers=BROWSER_HEADERS, timeout=3.5)
-            if resp.status_code == 200:
-                price = _extract_google_finance_price(resp.text)
-                if price is not None and price > 0:
-                    # Look for change percentage in html
-                    chg = None
-                    soup = BeautifulSoup(resp.text, "html.parser")
-                    chg_el = soup.select_one("div.JwPp0e") or soup.select_one("span.CldjBe")
-                    if chg_el and "%" in chg_el.text:
-                        m_chg = re.search(r"([+-]?[\d.]+)%", chg_el.text)
-                        if m_chg:
-                            chg = float(m_chg.group(1))
-                    # Google's markup changes; when the % can't be read, leave the
-                    # index to the yfinance fallback rather than showing a fake 0.00%
-                    if chg is not None:
-                        out[label] = {"last": price, "chg": chg}
-        except Exception:
-            pass
+        if label not in out:
+            quote = _ask_source(_fetch_google_index, query)
+            if quote:
+                out[label] = quote
 
     # Fallback to yfinance if Google Finance failed
     if len(out) < len(index_queries) and yf is not None:
@@ -744,21 +777,21 @@ def get_nse_live_price(symbol: str) -> Optional[float]:
         return cached
 
     # 1. Primary: Google Finance Real-Time
-    price = _fetch_google_finance_price(symbol)
+    price = _ask_source(_fetch_google_finance_price, symbol)
     if price is not None and price > 0:
         _price_cache.set(clean_sym, price)
         _persistent_store.set(clean_sym, price)
         return price
 
     # 2. Secondary: BSE India Direct API
-    price = _fetch_bse_live_price(symbol)
+    price = _ask_source(_fetch_bse_live_price, symbol)
     if price is not None and price > 0:
         _price_cache.set(clean_sym, price)
         _persistent_store.set(clean_sym, price)
         return price
 
     # 3. Tertiary: NSE direct scraper
-    price = _fetch_nse_direct_price(symbol)
+    price = _ask_source(_fetch_nse_direct_price, symbol)
     if price is not None and price > 0:
         _price_cache.set(clean_sym, price)
         _persistent_store.set(clean_sym, price)

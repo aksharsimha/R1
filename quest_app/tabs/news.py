@@ -8,6 +8,7 @@ import plotly.express as px
 import plotly.graph_objects as go
 import time
 import pytz
+import yfinance as yf
 import ui_theme
 from risk_analyzer import AssetType
 from portfolio_ledger import add_asset, remove_asset, update_asset_holdings
@@ -438,7 +439,7 @@ def _archive_dialog():
 # Helper for Corporate Earnings & Dividend Calendar
 # ──────────────────────────────────────────────────────────────────────────────
 
-@st.cache_data(ttl=3600)
+@st.cache_data(ttl=3600, show_spinner=False)
 def get_upcoming_corporate_calendar(holding_tickers_tuple=None):
     base_tickers = ["RELIANCE.NS", "TCS.NS", "HDFCBANK.NS", "INFY.NS", "TATASTEEL.NS", "ITC.NS", "ICICIBANK.NS", "SBIN.NS"]
     if holding_tickers_tuple:
@@ -501,17 +502,10 @@ def get_upcoming_corporate_calendar(holding_tickers_tuple=None):
         except Exception:
             continue
             
+    today = datetime.now(pytz.timezone("Asia/Kolkata")).strftime("%Y-%m-%d")
+    events = [e for e in events if e["raw_date"] >= today]      # Yahoo also returns past dates
     events.sort(key=lambda x: x["raw_date"])
     
-    if not events:
-        events = [
-            {"ticker": "TCS", "event_type": "Quarterly Results", "date_str": "Oct 08, 2026", "raw_date": "2026-10-08", "detail": "Est. EPS ₹37.93", "badge_color": "#818cf8", "badge_bg": "rgba(99,102,241,0.15)", "icon": "📊", "link": "https://finance.yahoo.com/quote/TCS.NS"},
-            {"ticker": "RELIANCE", "event_type": "Quarterly Results", "date_str": "Oct 16, 2026", "raw_date": "2026-10-16", "detail": "Est. EPS ₹16.34", "badge_color": "#818cf8", "badge_bg": "rgba(99,102,241,0.15)", "icon": "📊", "link": "https://finance.yahoo.com/quote/RELIANCE.NS"},
-            {"ticker": "HDFCBANK", "event_type": "Quarterly Results", "date_str": "Oct 17, 2026", "raw_date": "2026-10-17", "detail": "Est. EPS ₹12.24", "badge_color": "#818cf8", "badge_bg": "rgba(99,102,241,0.15)", "icon": "📊", "link": "https://finance.yahoo.com/quote/HDFCBANK.NS"},
-            {"ticker": "INFY", "event_type": "Quarterly Results", "date_str": "Oct 23, 2026", "raw_date": "2026-10-23", "detail": "Est. EPS ₹19.58", "badge_color": "#818cf8", "badge_bg": "rgba(99,102,241,0.15)", "icon": "📊", "link": "https://finance.yahoo.com/quote/INFY.NS"},
-            {"ticker": "ITC", "event_type": "Quarterly Results", "date_str": "Oct 29, 2026", "raw_date": "2026-10-29", "detail": "Est. EPS ₹3.40", "badge_color": "#818cf8", "badge_bg": "rgba(99,102,241,0.15)", "icon": "📊", "link": "https://finance.yahoo.com/quote/ITC.NS"},
-            {"ticker": "TATASTEEL", "event_type": "Quarterly Results", "date_str": "Nov 11, 2026", "raw_date": "2026-11-11", "detail": "Est. EPS ₹3.84", "badge_color": "#818cf8", "badge_bg": "rgba(99,102,241,0.15)", "icon": "📊", "link": "https://finance.yahoo.com/quote/TATASTEEL.NS"},
-        ]
     return events
 
 
@@ -1019,10 +1013,16 @@ def render(df=None, summary=None, current_assets=None, _user_info=None,
         nifty = breadth["nifty"]
         sensex = breadth["sensex"]
         
-        nifty_chg_color = "var(--q-pos)" if nifty["chg"] >= 0 else "var(--q-neg)"
-        nifty_arrow = "↗" if nifty["chg"] >= 0 else "↘"
-        sensex_chg_color = "var(--q-pos)" if sensex["chg"] >= 0 else "var(--q-neg)"
-        sensex_arrow = "↗" if sensex["chg"] >= 0 else "↘"
+        def _index_box(name, q):
+            if not q:
+                return (f'<div class="q-index-box"><div class="q-index-name">{name}</div>'
+                        '<div class="q-index-price">—</div><div class="q-index-delta">No live value right now</div></div>')
+            up = q["chg"] >= 0
+            color = "var(--q-pos)" if up else "var(--q-neg)"
+            return (f'<div class="q-index-box"><div class="q-index-name">{name}</div>'
+                    f'<div class="q-index-price">{q["last"]:,.2f}</div>'
+                    f'<div class="q-index-delta" style="color:{color};">{q["chg_abs"]:+,.2f} ({q["chg"]:+.2f}%) {"↗" if up else "↘"}</div>'
+                    f'<div style="margin-top:6px;">{_render_sparkline_svg(color, "bull" if up else "bear")}</div></div>')
 
         # 1. Market Overview Panel
         st.markdown("<div style='font-size:1.15rem;font-weight:600;color:var(--q-text);padding:6px 0 10px;'>📈 Market Overview</div>", unsafe_allow_html=True)
@@ -1030,39 +1030,14 @@ def render(df=None, summary=None, current_assets=None, _user_info=None,
         st.markdown(textwrap.dedent(f"""
 <div class="q-panel-box" style="margin-bottom:14px;">
 <div class="q-index-row">
-<div class="q-index-box">
-<div class="q-index-name">NIFTY 50</div>
-<div class="q-index-price">{nifty['last']:,.2f}</div>
-<div class="q-index-delta" style="color:{nifty_chg_color};">{nifty['chg_abs']:+,.2f} ({nifty['chg']:+.2f}%) {nifty_arrow}</div>
-<div style="margin-top:6px;">{_render_sparkline_svg(nifty_chg_color, "bull" if nifty['chg'] >= 0 else "bear")}</div>
-</div>
-<div class="q-index-box">
-<div class="q-index-name">SENSEX</div>
-<div class="q-index-price">{sensex['last']:,.2f}</div>
-<div class="q-index-delta" style="color:{sensex_chg_color};">{sensex['chg_abs']:+,.2f} ({sensex['chg']:+.2f}%) {sensex_arrow}</div>
-<div style="margin-top:6px;">{_render_sparkline_svg(sensex_chg_color, "bull" if sensex['chg'] >= 0 else "bear")}</div>
-</div>
+{_index_box("NIFTY 50", nifty)}
+{_index_box("SENSEX", sensex)}
 </div>
 <div class="q-breadth-box" style="margin-bottom:0;">
 <div class="q-breadth-item">
 <span>Market Status</span>
 <strong style="color:var(--q-pos);font-size:1.05rem;">● {breadth['status']}</strong>
 <small>{breadth['status_sub']}</small>
-</div>
-<div class="q-breadth-item">
-<span>Advances</span>
-<strong style="color:var(--q-pos);">{breadth['advances']:,}</strong>
-<small>{breadth['advances_pct']}%</small>
-</div>
-<div class="q-breadth-item">
-<span>Declines</span>
-<strong style="color:var(--q-neg);">{breadth['declines']:,}</strong>
-<small>{breadth['declines_pct']}%</small>
-</div>
-<div class="q-breadth-item">
-<span>Unchanged</span>
-<strong style="color:var(--q-text-3);">{breadth['unchanged']:,}</strong>
-<small>{breadth['unchanged_pct']}%</small>
 </div>
 </div>
 </div>
@@ -1127,7 +1102,8 @@ def render(df=None, summary=None, current_assets=None, _user_info=None,
 </div>
 """)
 
-        combined_cal_html = "\n".join(cal_items_html)
+        combined_cal_html = "\n".join(cal_items_html) or (
+            '<div class="q-cal-sub">No upcoming dates from Yahoo Finance right now.</div>')
         st.markdown(textwrap.dedent(f"""
 <div class="q-panel-box" style="margin-bottom:14px;padding:14px 16px;">
 {combined_cal_html}

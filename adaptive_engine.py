@@ -18,6 +18,8 @@ import os
 import math
 from datetime import datetime
 
+import user_scope
+
 # Always write adaptive_state.json next to this file, regardless of CWD
 _HERE = os.path.dirname(os.path.abspath(__file__))
 ADAPTIVE_STATE_FILE = os.path.join(_HERE, "adaptive_state.json")
@@ -28,14 +30,23 @@ def set_data_dir(user_dir: str, username: str = None) -> None:
     ADAPTIVE_STATE_FILE = os.path.join(user_dir, "adaptive_state.json")
     if username:
         _SYNC_USERNAME = username
+    user_scope.remember(user_dir, username)
 
 _SYNC_USERNAME = None
 
+def _state_file() -> str:
+    """This session's own state file (see user_scope); the module setting outside a session."""
+    data_dir = user_scope.current()[0]
+    return os.path.join(data_dir, "adaptive_state.json") if data_dir else ADAPTIVE_STATE_FILE
+
+def _sync_username():
+    return user_scope.current()[1] or _SYNC_USERNAME
+
 def _sync_ewma():
-    if _SYNC_USERNAME:
+    if _sync_username():
         try:
             from firebase_sync import sync_ewma_state
-            sync_ewma_state(_SYNC_USERNAME, ADAPTIVE_STATE_FILE)
+            sync_ewma_state(_sync_username(), _state_file())
         except Exception: pass
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -52,10 +63,10 @@ def _load_state() -> dict:
     overwrite a good state file with seed values just because of a transient
     read error.
     """
-    if not os.path.exists(ADAPTIVE_STATE_FILE):
+    if not os.path.exists(_state_file()):
         # Genuinely first run — no history yet.
         return _default_state()
-    with open(ADAPTIVE_STATE_FILE, "r") as f:
+    with open(_state_file(), "r") as f:
         raw = f.read()
     if not raw.strip():
         # File exists but is empty — treat as first run (safe: nothing to lose).
@@ -67,7 +78,7 @@ def _load_state() -> dict:
         # a blank default — that would erase all learning history on the next
         # _save_state call.  Raise so the caller aborts instead.
         raise RuntimeError(
-            f"[AdaptiveEngine] Failed to parse {ADAPTIVE_STATE_FILE}: {exc}. "
+            f"[AdaptiveEngine] Failed to parse {_state_file()}: {exc}. "
             "The file may be partially written. Aborting to protect learning history."
         ) from exc
 
@@ -81,10 +92,10 @@ def _save_state(state: dict) -> None:
     truncated state if the process is interrupted mid-write (e.g. during a
     Streamlit auto-refresh cycle).
     """
-    tmp = ADAPTIVE_STATE_FILE + ".tmp"
+    tmp = _state_file() + ".tmp"
     with open(tmp, "w") as f:
         json.dump(state, f, indent=2)
-    os.replace(tmp, ADAPTIVE_STATE_FILE)
+    os.replace(tmp, _state_file())
     _sync_ewma()
 
 

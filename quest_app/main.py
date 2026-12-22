@@ -8,8 +8,9 @@ from datetime import datetime
 import plotly.express as px
 import plotly.graph_objects as go
 import numpy as np
+import portfolio_cache
 from risk_analyzer import analyze_portfolio, generate_recommendations, load_holdings, save_holdings, DEFAULT_PORTFOLIO, Asset, AssetType, get_portfolio_growth
-from portfolio_ledger import get_transactions, update_asset_holdings, update_asset_percentage, add_asset, remove_asset, HOLDINGS_FILE
+from portfolio_ledger import get_transactions, update_asset_holdings, update_asset_percentage, add_asset, remove_asset
 from portfolio_ledger import save_daily_prediction, evaluate_past_predictions, get_predictions, ewma_catchup, confirm_manual_close
 from news_sentiment import get_asset_sentiment, get_archived_articles
 from adaptive_engine import adaptive_forecast, get_learning_log, get_days_trained
@@ -92,8 +93,7 @@ if _new_sip > 0:
     edu_db.save_progress(_prog)
 # ----------------------
 
-# Re-import HOLDINGS_FILE after redirection so it points to user's directory
-from portfolio_ledger import HOLDINGS_FILE
+HOLDINGS_FILE = os.path.join(_user_data_dir, "holdings.json")
 
 import plotly.io as pio
 import plotly.graph_objects as go
@@ -587,7 +587,7 @@ st.markdown(f"""
 # so this full analysis only needs to refresh the risk metrics.
 _ANALYSIS_TTL = 180  # seconds
 _now_ts_analysis = time.time()
-_LIGHT_PAGES = ["Planner", "Chat", "Activity"]
+_LIGHT_PAGES = ["Planner", "Chat", "Activity", "Shop", "Wallet"]
 _analysis_stale = (
     "_analysis_df" not in st.session_state
     or "_analysis_summary" not in st.session_state
@@ -617,11 +617,11 @@ with st.spinner("Analyzing portfolio data..."):
     try:
         if _analysis_stale:
             _t0 = time.time()
-            df, summary = analyze_portfolio(current_assets, period="2y", verbose=False)
+            df, summary, _analysed_at = portfolio_cache.get(current_assets)
             _dbg_t["analyze_portfolio"] = time.time() - _t0
             st.session_state["_analysis_df"] = df
             st.session_state["_analysis_summary"] = summary
-            st.session_state["_analysis_ts"] = _now_ts_analysis
+            st.session_state["_analysis_ts"] = _analysed_at
             st.session_state.pop("_analysis_placeholder", None)
 
             # ── Steps 1-3: EWMA + prediction grading — only when analysis refreshes ──
@@ -787,6 +787,14 @@ if not df.empty and total_invested > 0:
         + (score_sent * 0.15)
     )
     summary['portfolio_risk_score'] = comp_score
+    summary['risk_parts'] = {   # what the Risk Breakdown page explains
+        "score_conc": score_conc, "top_name": top_asset["Name"], "top_pct": top_pct,
+        "score_vol": score_vol, "vol_rupees": vol_rupees, "vol_daily_pct": vol_daily_pct,
+        "score_dd": score_dd, "n_losers": len(losers), "unrealised_loss": unrealised_loss,
+        "score_corr": score_corr, "mean_corr": mean_corr,
+        "score_mom": score_mom, "mom_count": mom_count, "mom_weight": mom_weight,
+        "score_sent": score_sent,
+    }
     if comp_score > 70:
         summary['portfolio_risk_bucket'] = "HIGH"
     elif comp_score > 40:
