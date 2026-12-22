@@ -666,7 +666,7 @@ with st.spinner("Analyzing portfolio data..."):
 # Compute once and store in session_state with a timestamp.
 _SENT_TTL = 600  # seconds
 _now_ts = __import__('time').time()
-if (
+if not st.session_state.get("_analysis_placeholder") and (     # nothing to weigh the news by yet
     "_sentiment_score" not in st.session_state
     or (_now_ts - st.session_state.get("_sentiment_ts", 0)) > _SENT_TTL
 ):
