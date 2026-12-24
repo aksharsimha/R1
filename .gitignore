@@ -50,6 +50,8 @@ fyers_symbols.json
 
 # User data (passwords, portfolios, chats - never push to GitHub)
 users/
+# TOM's paper account, journal and settings history (runtime data)
+tom_data/
 Digi wealth/
 
 # Report / export artifacts (one-off)
@@ -70,3 +72,63 @@ test_dir4/
 test_dir_dot/
 test_dir_empty/
 test_symlink/
+# Server package and data pulled back from the server
+deploy/server/dist/
+tom_data_server/
+sage_lab/
+# --- R2 push (24 Dec 2026): keep local work out of the repo (public repo: group 1 ships; group 2 waits for team approval; group 3 never) ---
+# Agent packages, reviews, server copies, replays
+parked/
+# Akshar's context docs and chat log
+555_docs/
+# Internal bundle handover
+R2_BUNDLE_REPORT.md
+R2_BUNDLE_MANIFEST.sha256
+# Laptop launchers that reach the server, and key tooling
+/*.cmd
+deploy/laptop/
+deploy/aws/
+# Group 2: lab docs, rules, bug log and TV1 stay out of the PUBLIC repo until Akshar's team approves
+tom/*.md
+tom/*.pdf
+!tom/README.md
+deploy/tv1/
+# Stray files in the root
+/home
+/sales
+/stock
+/week
+/noise.json
+# Price data, model files and other data (never to GitHub)
+*.npz
+*.npy
+*.parquet
+*.feather
+*.pkl
+*.pickle
+*.jsonl
+*.gz
+*.7z
+*.tar
+*.db
+*.sqlite*
+*.duckdb
+*.h5
+*.pt
+*.pth
+*.onnx
+*.safetensors
+*.gguf
+*.ckpt
+# Secrets insurance
+*.pem
+.env.*
+kaggle.json
+*firebase-adminsdk*.json
+minds_venvs/
+# AI-agent notes and skills (remove if Akshar says ship them)
+CLAUDE.md
+AGENTS.md
+.claude/skills/
+# Product PDFs in the root (remove if Akshar says ship them)
+/QUEST_*.pdf

@@ -1,0 +1,12 @@
+[Unit]
+Description=TOM weekly Coach review
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=@USER@
+WorkingDirectory=@APP_DIR@
+EnvironmentFile=-/etc/tom.env
+ExecStart=@APP_DIR@/.venv/bin/python -m tom
+TimeoutStartSec=1800

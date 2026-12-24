@@ -233,7 +233,7 @@ def get_last_education_section() -> str:
         sec = prog.get("last_education_section")
         if sec == "Wallet":
             return "Shop"
-        valid_edu = ["Learning Path", "Library", "Virtual Trading", "Leaderboard", "Badges", "Tax Detective", "MICHAEL", "Shop"]
+        valid_edu = ["Learning Path", "Library", "Virtual Trading", "Leaderboard", "Badges", "Tax Detective", "MICHAEL", "TOM", "Shop"]
         if sec in valid_edu:
             return sec
     except Exception:
@@ -244,7 +244,7 @@ def set_last_education_section(section: str) -> None:
     """Persists the user's last visited Education sub-page."""
     if section == "Wallet":
         section = "Shop"
-    valid_edu = ["Learning Path", "Library", "Virtual Trading", "Leaderboard", "Badges", "Tax Detective", "MICHAEL", "Shop"]
+    valid_edu = ["Learning Path", "Library", "Virtual Trading", "Leaderboard", "Badges", "Tax Detective", "MICHAEL", "TOM", "Shop"]
     if section in valid_edu:
         try:
             prog = load_progress()

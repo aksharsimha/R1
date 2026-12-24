@@ -157,11 +157,14 @@ class TestGetLivePriceFallbackChain(unittest.TestCase):
         self.assertEqual((price, src), (99.0, "yfinance"))
 
     def test_falls_back_to_cached(self):
+        # STOPCLOCK (16 Dec 2026): the stored price counts only after hours; in market hours an old price is no price
         nse_live._persistent_store.set("TATASTEEL", 88.0)
-        with mock.patch.object(nse_live, "get_nse_live_price", return_value=None), \
-             mock.patch.object(nse_live, "_yf_fast_price", return_value=None):
-            price, src = nse_live.get_live_price("TATASTEEL.NS")
-        self.assertEqual((price, src), (88.0, "cached"))
+        for is_open, expected in ((False, (88.0, "cached")), (True, (None, "historical"))):
+            with mock.patch.object(nse_live, "get_nse_live_price", return_value=None), \
+                 mock.patch.object(nse_live, "_yf_fast_price", return_value=None), \
+                 mock.patch.object(nse_live, "_yf_closing_price", return_value=None), \
+                 mock.patch.object(nse_live, "is_market_open", return_value=is_open):
+                self.assertEqual(nse_live.get_live_price("TATASTEEL.NS"), expected)
 
     def test_all_fail_returns_historical(self):
         with mock.patch.object(nse_live, "get_nse_live_price", return_value=None), \
@@ -195,7 +198,7 @@ class TestFyersTier(unittest.TestCase):
              mock.patch.object(nse_live, "_fyers_quotes", return_value=self.QUOTE), \
              mock.patch.object(nse_live, "get_nse_live_price") as scraper:
             price, src = nse_live.get_live_price("TATASTEEL.NS")
-        self.assertEqual((price, src), (150.0, "nse_live"))
+        self.assertEqual((price, src), (150.0, "fyers"))
         scraper.assert_not_called()
 
     def test_fyers_close_used_after_hours(self):
@@ -203,7 +206,7 @@ class TestFyersTier(unittest.TestCase):
              mock.patch.object(nse_live, "_fyers_quotes", return_value=self.QUOTE), \
              mock.patch.object(nse_live, "_yf_closing_price", return_value=149.5) as yf_close:
             price, src = nse_live.get_live_price("TATASTEEL.NS")
-        self.assertEqual((price, src), (150.0, "nse_live"))
+        self.assertEqual((price, src), (150.0, "fyers"))
         yf_close.assert_not_called()
 
     def test_yfinance_close_after_hours_without_fyers(self):
@@ -217,7 +220,7 @@ class TestFyersTier(unittest.TestCase):
         with mock.patch.object(nse_live, "is_market_open", return_value=True), \
              mock.patch.object(nse_live, "_fyers_quotes", return_value=self.QUOTE):
             price, prev, src = nse_live.get_live_quote("TATASTEEL.NS")
-        self.assertEqual((price, prev, src), (150.0, 148.0, "nse_live"))
+        self.assertEqual((price, prev, src), (150.0, 148.0, "fyers"))
 
     def test_scrapers_used_when_fyers_unavailable(self):
         with mock.patch.object(nse_live, "is_market_open", return_value=True), \
@@ -289,6 +292,57 @@ class TestStaleYahooBars(unittest.TestCase):
              mock.patch.object(nse_live, "get_nse_live_price", return_value=158.43):
             price, src = nse_live.get_live_price("NXST.NS")
         self.assertEqual((price, src), (158.43, "nse_live"))
+
+
+class TestGoogleFinanceExtractor(unittest.TestCase):
+    """The scraper must read the instrument's own price element, never a stray
+    price elsewhere on the page (the cross-symbol leak that showed 2830.79)."""
+
+    def test_reads_primary_price_element(self):
+        html = '<div class="YMlKec fxKbKc">₹1,664.20</div>'
+        self.assertEqual(nse_live._extract_google_finance_price(html), 1664.20)
+
+    def test_no_price_element_returns_none_even_with_stray_rupee_price(self):
+        # Main selectors absent (Google rotated its class names); a related/most-active
+        # stock's price sits in a sidebar. The old regex fallback grabbed it -> wrong
+        # stock's price. Now we return None and let BSE/NSE fallbacks run.
+        html = ('<section class="related"><span>WIDGETCO</span>'
+                '<div class="SomeOtherClass">₹2,830.79</div></section>')
+        self.assertIsNone(nse_live._extract_google_finance_price(html))
+
+
+class TestPriceSanityBand(unittest.TestCase):
+    """A live price more than 20% from the trusted previous close is bad data."""
+
+    def setUp(self):
+        nse_live._price_cache.clear()
+        self.addCleanup(nse_live._price_cache.clear)
+        _use_temp_price_store(self)
+        for target in ("_fyers_quotes",):
+            patcher = mock.patch.object(nse_live, target, return_value={})
+            patcher.start()
+            self.addCleanup(patcher.stop)
+
+    def test_absurd_jump_rejected_and_no_price_returned(self):
+        with mock.patch.object(nse_live, "get_live_price", return_value=(2830.79, "nse_live")), \
+             mock.patch.object(nse_live, "_yf_prev_close", return_value=1664.0):
+            price, prev, src = nse_live.get_live_quote("ICICIBANK.NS")
+        self.assertEqual((price, prev, src), (None, 1664.0, "prev_close_guard"))     # not yesterday's close as if it were now
+        # the poisoned value must not linger in either cache
+        self.assertIsNone(nse_live._price_cache.get("ICICIBANK"))
+        self.assertIsNone(nse_live._persistent_store.get("ICICIBANK"))
+
+    def test_normal_move_passes_through(self):
+        with mock.patch.object(nse_live, "get_live_price", return_value=(1700.0, "nse_live")), \
+             mock.patch.object(nse_live, "_yf_prev_close", return_value=1664.0):
+            price, prev, src = nse_live.get_live_quote("ICICIBANK.NS")
+        self.assertEqual((price, prev, src), (1700.0, 1664.0, "nse_live"))
+
+    def test_no_prev_close_leaves_price_untouched(self):
+        with mock.patch.object(nse_live, "get_live_price", return_value=(2830.79, "nse_live")), \
+             mock.patch.object(nse_live, "_yf_prev_close", return_value=None):
+            price, prev, src = nse_live.get_live_quote("ICICIBANK.NS")
+        self.assertEqual((price, prev, src), (2830.79, None, "nse_live"))
 
 
 if __name__ == "__main__":

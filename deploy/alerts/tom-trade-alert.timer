@@ -1,0 +1,9 @@
+[Unit]
+Description=Check for new TOM trades every minute on market days
+
+[Timer]
+OnCalendar=Mon..Fri *-*-* 09..16:*:30 Asia/Kolkata
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

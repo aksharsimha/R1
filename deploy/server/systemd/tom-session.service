@@ -1,0 +1,13 @@
+[Unit]
+Description=TOM trading session (virtual money)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=@USER@
+WorkingDirectory=@APP_DIR@
+EnvironmentFile=-/etc/tom.env
+ExecStart=@APP_DIR@/.venv/bin/python -m tom --loop --every 15 --until 15:30
+Restart=on-failure
+RestartSec=120

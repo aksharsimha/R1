@@ -69,6 +69,7 @@ def _hero_block(df, summary, today=None, animate=True):
     _mkt_tone = 'pos' if _mkt_open else 'neg'
 
     _src_map = {
+        'fyers':      ('Live · FYERS exchange feed', 'pos'),
         'nse_live':   ('Live · NSE real-time', 'pos'),
         'yfinance':   ('yfinance · ~15min delay', 'warn'),
         'cached':     ('Last-known price (cached)', 'accent'),

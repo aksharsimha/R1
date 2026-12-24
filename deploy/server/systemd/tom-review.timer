@@ -1,0 +1,9 @@
+[Unit]
+Description=Timer: TOM daily review
+
+[Timer]
+OnCalendar=Mon..Fri 15:45 Asia/Kolkata
+Persistent=true
+
+[Install]
+WantedBy=timers.target

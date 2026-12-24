@@ -1,0 +1,9 @@
+[Unit]
+Description=Timer: TOM daily stock funnel
+
+[Timer]
+OnCalendar=Mon..Fri 08:45 Asia/Kolkata
+Persistent=true
+
+[Install]
+WantedBy=timers.target

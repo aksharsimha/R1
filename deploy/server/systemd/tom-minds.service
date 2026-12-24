@@ -1,0 +1,12 @@
+[Unit]
+Description=TOM morning Minds (forecasts and vote)
+After=network-online.target tom-filter.service
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=@USER@
+WorkingDirectory=@APP_DIR@
+EnvironmentFile=-/etc/tom.env
+ExecStart=@APP_DIR@/.venv/bin/python -m tom --minds
+TimeoutStartSec=3600

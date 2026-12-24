@@ -1,0 +1,17 @@
+[Unit]
+Description=TOM trade alert emails (reads TOM's trade list, changes nothing)
+
+[Service]
+Type=oneshot
+User=@USER@
+EnvironmentFile=/etc/tom_alert.env
+ExecStart=/usr/bin/python3 @HOME@/tom_alerts/trade_alert.py
+ProtectSystem=strict
+ProtectHome=read-only
+ReadWritePaths=@HOME@/tom_alerts
+InaccessiblePaths=-/etc/tom.env
+PrivateTmp=yes
+NoNewPrivileges=yes
+MemoryMax=150M
+Nice=10
+TimeoutStartSec=50

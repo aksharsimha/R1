@@ -1,0 +1,12 @@
+[Unit]
+Description=TOM daily backup
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+User=@USER@
+WorkingDirectory=@APP_DIR@
+EnvironmentFile=-/etc/tom.env
+ExecStart=/usr/bin/env bash @APP_DIR@/deploy/server/backup.sh
+TimeoutStartSec=600

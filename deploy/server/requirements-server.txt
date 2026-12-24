@@ -1,0 +1,20 @@
+# What TOM needs on the server: the exact versions tested on the laptop (4 Dec 2026).
+# torch is installed separately by setup.sh from PyTorch's CPU index.
+# yfinance stays on 1.3.0 on the server by choice (7 Dec): 1.8.0 was verified on the
+# laptop and mainly restores Yahoo's Ticker.news, but TOM fetches news Google-first so
+# it gains little. Bump to 1.8.0 only if the server ever needs the Yahoo news path.
+yfinance==1.3.0
+pandas==2.3.3
+numpy==2.3.5
+pytz==2025.2
+requests==2.31.0
+beautifulsoup4==4.14.3
+curl_cffi==0.15.0
+transformers==5.20.2
+tokenizers==0.23.2
+safetensors==0.8.0
+huggingface_hub==1.33.0
+protobuf==5.29.6
+# Live prices from FYERS (optional): needs /etc/tom.env FYERS_* creds + a token in .streamlit/.
+# Without it TOM still runs on NSE/Yahoo (slightly delayed). See deploy/server/README.md.
+fyers-apiv3==3.3.0

@@ -171,7 +171,7 @@ def get_current_price(asset: Asset, hist_close: float = None,
 
     Returns:
         Tuple of (price: float, source: str).
-        Source is one of: 'nse_live', 'yfinance', 'historical', 'mfapi'.
+        Source is one of: 'fyers', 'nse_live', 'yfinance', 'cached', 'historical', 'mfapi'.
     """
     # Mutual funds don't trade on NSE — use historical NAV
     if asset.asset_type == AssetType.MUTUAL_FUND:
@@ -472,7 +472,7 @@ class StockReport:
     risk_score: float
     risk_bucket: str
     components: Dict[str, float] = field(default_factory=dict)
-    price_source: str = "historical"  # 'nse_live', 'yfinance', 'historical', 'mfapi'
+    price_source: str = "historical"  # 'fyers', 'nse_live', 'yfinance', 'cached', 'historical', 'mfapi'
     timestamp: str = ""
 
 

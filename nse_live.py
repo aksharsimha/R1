@@ -10,7 +10,7 @@ Architecture:
 - Primary Tier: Direct Real-Time Market Feed (Google Finance Real-Time + BSE India Live API)
 - Fallback Tier 1: NSE India Direct API (rate-limited, session-managed)
 - Fallback Tier 2: Yahoo Finance fast_info
-- Fallback Tier 3: Disk-backed persistent cache (price_cache.json, < 24h)
+- Fallback Tier 3: Disk-backed persistent cache (price_cache.json), only after hours and only a closing price
 - Market Hours Detection: 9:15 AM – 3:30 PM IST (Mon–Fri, excluding NSE holidays)
 - Short TTL in-memory caching (15s) to eliminate redundant queries
 
@@ -20,6 +20,7 @@ Built for QUEST.
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 import time
@@ -149,6 +150,10 @@ HOLIDAY_REFRESH_SECS = 7 * 86400  # refresh weekly
 # Cache TTL for live prices (seconds)
 LIVE_CACHE_TTL = 15
 
+# STOPCLOCK (16 Dec 2026): an old price is no price.
+YF_MAX_AGE = 20 * 60        # Yahoo runs up to ~15 minutes late; a last trade older than this is refused while the market trades
+CLOSE_WINDOW = 5 * 60       # after hours, a stored price counts as the close only if taken this near to it (or later)
+
 # Session cookie lifetime
 SESSION_MAX_AGE = 120
 
@@ -237,12 +242,18 @@ class _PriceCache:
         with self._lock:
             self._cache[symbol] = (price, time.time())
 
+    def drop(self, symbol: str):
+        """Forget one symbol's price."""
+        with self._lock:
+            self._cache.pop(symbol, None)
+
     def clear(self):
         with self._lock:
             self._cache.clear()
 
 
 _price_cache = _PriceCache()
+_cache_src: Dict[str, str] = {}      # where each memory-cached price came from (for an honest label)
 
 
 # =====================================================================
@@ -282,22 +293,29 @@ class _PersistentPriceStore:
     # update in memory and write the file at most this often.
     FLUSH_INTERVAL = 30  # seconds
 
-    def set(self, symbol: str, price: float):
+    def set(self, symbol: str, price: float, ts: Optional[float] = None):
+        """Store a price with the time it was taken (``ts``; default now), never a later one."""
         with self._lock:
             now = time.time()
-            self._data[symbol] = {"price": float(price), "ts": now}
+            self._data[symbol] = {"price": float(price), "ts": ts or now}
             if now - getattr(self, "_last_flush", 0.0) >= self.FLUSH_INTERVAL:
                 self._flush()
                 self._last_flush = now
 
-    def get(self, symbol: str) -> Optional[float]:
+    def get(self, symbol: str, since: float = 0.0) -> Optional[float]:
+        """The stored price, if under a day old and taken at or after ``since`` (epoch)."""
         with self._lock:
             entry = self._data.get(symbol)
             if not entry:
                 return None
-            if (time.time() - entry.get("ts", 0)) > self._max_age:
+            if (time.time() - entry.get("ts", 0)) > self._max_age or entry.get("ts", 0) < since:
                 return None
             return entry.get("price")
+
+    def drop(self, symbol: str):
+        """Forget one symbol's price."""
+        with self._lock:
+            self._data.pop(symbol, None)
 
 
 _persistent_store = _PersistentPriceStore()
@@ -513,6 +531,13 @@ def latest_session_date(now: Optional[datetime] = None) -> date:
     return d
 
 
+def market_clock(now: Optional[float] = None) -> float:
+    """Epoch of now while the market trades, else of its last close: a price's age is counted in market time."""
+    now = time.time() if now is None else now
+    day = latest_session_date(datetime.fromtimestamp(now, IST))
+    return min(now, IST.localize(datetime(day.year, day.month, day.day, 15, 30)).timestamp())
+
+
 # =====================================================================
 # Real-Time Price Fetchers (Google Finance & BSE)
 # =====================================================================
@@ -532,17 +557,37 @@ def _extract_google_finance_price(html_text: str) -> Optional[float]:
                 except ValueError:
                     pass
 
-        # Currency symbol regex fallback (strictly matches ₹ price format)
-        m = re.search(r"₹\s*([\d,]+\.\d{2})", html_text)
-        if m:
-            return float(m.group(1).replace(",", ""))
+        # No whole-page ₹-regex fallback here on purpose. It matched the FIRST ₹ price
+        # anywhere in the HTML -- often a "related / most active" stock in a shared
+        # sidebar -- so whenever Google's hashed price class names rotated and the
+        # selectors above missed, it returned a DIFFERENT stock's price. That is how the
+        # same wrong value (e.g. 2830.79) leaked onto ICICIBANK and GROWW at once.
+        # Returning None lets get_nse_live_price fall through to the BSE/NSE sources;
+        # no price is far safer than a confident wrong one for a trading feed.
     except Exception:
         pass
     return None
 
 
+log = logging.getLogger(__name__)
+GOOGLE_PAUSE = 30 * 60      # Google refused us or showed its robot check: leave it alone this long
+_google_quiet_until = 0.0
+
+
+def _google_refuses(resp) -> bool:
+    """Is this Google's refusal or robot check instead of a price page? Then stop asking for a while; never work around it."""
+    global _google_quiet_until
+    if resp.status_code != 429 and "/sgsync" not in str(resp.url) and "/sorry/" not in str(resp.url):
+        return False
+    _google_quiet_until = time.time() + GOOGLE_PAUSE
+    log.warning("Google Finance refuses price requests; not asking again for %d minutes, Yahoo is used", GOOGLE_PAUSE // 60)
+    return True
+
+
 def _fetch_google_finance_price(symbol: str) -> Optional[float]:
     """Fetch real-time stock price from Google Finance."""
+    if time.time() < _google_quiet_until:
+        return None
     clean_sym = _yahoo_to_nse(symbol).upper()
     if not clean_sym:
         return None
@@ -565,6 +610,8 @@ def _fetch_google_finance_price(symbol: str) -> Optional[float]:
                 headers=BROWSER_HEADERS,
                 timeout=3.5,
             )
+            if _google_refuses(resp):
+                return None
             if resp.status_code == 200:
                 price = _extract_google_finance_price(resp.text)
                 if price is not None and price > 0:
@@ -751,7 +798,9 @@ def get_realtime_index_quotes() -> Dict[str, Dict[str, float]]:
             chg = q["chp"]
             if chg is None and q["prev_close"]:
                 chg = (q["ltp"] - q["prev_close"]) / q["prev_close"] * 100
-            out[label] = {"last": q["ltp"], "chg": chg or 0.0}
+            # DEADFALLBACK (23 Dec 2026): no % change and no previous close means the change is UNKNOWN.
+            # Keep it None, so tom/data.py runs its Yahoo backup instead of reading a fake 0% (calm) day.
+            out[label] = {"last": q["ltp"], "chg": chg}
 
     for label, query in index_queries.items():
         if label not in out:
@@ -768,7 +817,7 @@ def get_realtime_index_quotes() -> Dict[str, Dict[str, float]]:
                     fi = yf.Ticker(ticker).fast_info
                     last = float(fi.last_price)
                     prev = float(fi.previous_close)
-                    chg = ((last - prev) / prev * 100) if prev else 0.0
+                    chg = ((last - prev) / prev * 100) if prev else None   # DEADFALLBACK: no previous close = unknown, not 0%
                     out[label] = {"last": last, "chg": chg}
                 except Exception:
                     pass
@@ -804,6 +853,7 @@ def get_nse_live_price(symbol: str) -> Optional[float]:
     price = _ask_source(_fetch_google_finance_price, symbol)
     if price is not None and price > 0:
         _price_cache.set(clean_sym, price)
+        _cache_src[clean_sym] = "nse_live"
         _persistent_store.set(clean_sym, price)
         return price
 
@@ -811,6 +861,7 @@ def get_nse_live_price(symbol: str) -> Optional[float]:
     price = _ask_source(_fetch_bse_live_price, symbol)
     if price is not None and price > 0:
         _price_cache.set(clean_sym, price)
+        _cache_src[clean_sym] = "nse_live"
         _persistent_store.set(clean_sym, price)
         return price
 
@@ -818,6 +869,7 @@ def get_nse_live_price(symbol: str) -> Optional[float]:
     price = _ask_source(_fetch_nse_direct_price, symbol)
     if price is not None and price > 0:
         _price_cache.set(clean_sym, price)
+        _cache_src[clean_sym] = "nse_live"
         _persistent_store.set(clean_sym, price)
         return price
 
@@ -890,11 +942,11 @@ def _yf_prev_close(ticker: str) -> Optional[float]:
 
 
 def _yf_fast_price(ticker: str) -> Optional[float]:
-    """Fallback: get last traded price via yfinance fast_info.
-    
-    NOTE: After market close, fast_info.last_price may reflect the 4 PM
-    post-market session price, which differs from the official 3:30 PM
-    settlement price. Prefer _yf_closing_price when market is closed.
+    """Fallback: last traded price from Yahoo's one-minute bars, which say when the trade was.
+
+    (fast_info.last_price carries no time: when Yahoo is behind it is yesterday's close, looking like now.)
+    A trade older than YF_MAX_AGE in market hours, or from an earlier session after them, is refused.
+    Prefer _yf_closing_price when market is closed.
     """
     if yf is None:
         return None
@@ -902,7 +954,11 @@ def _yf_fast_price(ticker: str) -> Optional[float]:
     # so this always agrees with _yf_closing_price / prev_close lookups.
     lookup = YF_TICKER_OVERRIDES.get(ticker, ticker)
     try:
-        return float(yf.Ticker(lookup).fast_info.last_price)
+        closes = yf.Ticker(lookup).history(period="1d", interval="1m")["Close"].dropna()
+        traded, price = closes.index[-1], float(closes.iloc[-1])
+        late = (time.time() - traded.timestamp() > YF_MAX_AGE if is_market_open()
+                else traded.tz_convert(IST).date() < latest_session_date())
+        return None if late or price <= 0 else price
     except Exception:
         return None
 
@@ -917,12 +973,13 @@ def get_live_price(
     """Get the freshest available market price for a ticker.
     
     Resolution hierarchy:
-    - Whenever FYERS is logged in: FYERS (live ticks in hours, official close after)
+    - Whenever FYERS is logged in: FYERS (live ticks in hours, official close after) -> source "fyers"
     - During market hours (9:15 AM - 3:30 PM): Real-time live feed (Google Finance & BSE API)
     - After market close: Official exchange closing settlement price (yfinance daily
       history Close — same value Groww/Zerodha show), falling back to fast_info's
       last traded price only if the settlement close isn't available yet.
-    - Fallback: Persistent disk cache (< 24h) or Historical close
+    - Fallback: after hours, the price stored at the last close. While the market trades: (None, "historical"),
+      never an old price
     
     Args:
         ticker: Yahoo-format ticker (e.g. 'TATASTEEL.NS') or plain symbol.
@@ -942,45 +999,45 @@ def get_live_price(
     #    yfinance's lag on thinly covered symbols like NXST)
     fy = _fyers_quotes([ticker]).get(ticker)
     if fy:
-        _persistent_store.set(clean_sym, fy["ltp"])
-        return fy["ltp"], "nse_live"
+        _persistent_store.set(clean_sym, fy["ltp"], fy.get("ts"))
+        return fy["ltp"], "fyers"            # label the real source (was mislabelled "nse_live")
 
     # When market is CLOSED, check SETTLEMENT_PRICE_OVERRIDES next
     if not mkt_open and allow_yf_fallback:
         if clean_sym in SETTLEMENT_PRICE_OVERRIDES:
             ov = SETTLEMENT_PRICE_OVERRIDES[clean_sym]
             _price_cache.set(clean_sym, ov)
+            _cache_src[clean_sym] = "nse_live"
             _persistent_store.set(clean_sym, ov)
             return ov, "nse_live"
 
     # In-memory cache check
     cached_mem = _price_cache.get(clean_sym)
     if cached_mem is not None:
-        return cached_mem, "nse_live"
+        return cached_mem, _cache_src.get(clean_sym, "cached")   # seconds-old: keep the label of what fetched it
 
     # When market is CLOSED, prefer official exchange settlement prices (yfinance daily close)
     if not mkt_open and allow_yf_fallback:
         closing_price = _yf_closing_price(ticker)
         if closing_price is not None and closing_price > 0:
             _price_cache.set(clean_sym, closing_price)
+            _cache_src[clean_sym] = "yfinance"
             _persistent_store.set(clean_sym, closing_price)
             return closing_price, "yfinance"
 
     # 1. During market hours (or fallback), try real-time live feed (Google Finance & BSE API)
     realtime_price = get_nse_live_price(ticker)
-    if realtime_price is not None:
-        _persistent_store.set(clean_sym, realtime_price)
+    if realtime_price is not None:           # get_nse_live_price stored it when it fetched it
         return realtime_price, "nse_live"
 
     # 2. Fallback to yfinance fast_info
     if allow_yf_fallback:
         yf_price = _yf_fast_price(ticker)
-        if yf_price is not None:
-            _persistent_store.set(clean_sym, yf_price)
+        if yf_price is not None:             # not stored: it can be minutes old already
             return yf_price, "yfinance"
 
-    # 3. Fallback to persistent disk cache
-    cached_disk = _persistent_store.get(clean_sym)
+    # 3. After hours only: the price stored at the close. While the market trades an old price is no price
+    cached_disk = None if mkt_open else _persistent_store.get(clean_sym, since=market_clock() - CLOSE_WINDOW)
     if cached_disk is not None:
         return cached_disk, "cached"
 
@@ -999,6 +1056,7 @@ def get_live_quote(
     if not is_market_open() and clean_sym in SETTLEMENT_PRICE_OVERRIDES:
         ov = SETTLEMENT_PRICE_OVERRIDES[clean_sym]
         _price_cache.set(clean_sym, ov)
+        _cache_src[clean_sym] = "nse_live"
         _persistent_store.set(clean_sym, ov)
         return ov, ov, "nse_live"
 
@@ -1010,6 +1068,15 @@ def get_live_quote(
         prev = fy["prev_close"]
     if prev is None:
         prev = _yf_prev_close(ticker)
+    # Sanity band: a live/scraped price more than 20% away from the trusted previous
+    # close is almost certainly bad data -- NSE daily circuit limits are 5/10/20%, so a
+    # real single-day move can't exceed this. Reject it, drop it from the in-memory and disk
+    # caches so it can't linger or be re-served, and return no price rather than let TOM trade
+    # on garbage. (It used to return yesterday's close stamped as now: an old price as new.)
+    if price is not None and prev and prev > 0 and abs(price / prev - 1.0) > 0.20:
+        _price_cache.drop(clean_sym)
+        _persistent_store.drop(clean_sym)
+        price, src = None, "prev_close_guard"
     return price, prev, src
 
 

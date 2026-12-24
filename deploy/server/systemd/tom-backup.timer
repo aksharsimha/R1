@@ -1,0 +1,9 @@
+[Unit]
+Description=Timer: TOM daily backup
+
+[Timer]
+OnCalendar=*-*-* 16:15 Asia/Kolkata
+Persistent=true
+
+[Install]
+WantedBy=timers.target

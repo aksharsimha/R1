@@ -33,6 +33,7 @@ import json
 import os
 import threading
 import time
+import logging
 from datetime import datetime, timedelta
 from typing import Dict, Iterable, List, Optional
 
@@ -50,6 +51,8 @@ try:
 except ImportError:
     fyersModel = None
     data_ws = None
+
+log = logging.getLogger(__name__)
 
 # =====================================================================
 # Constants
@@ -84,6 +87,12 @@ REFRESH_TOKEN_DAYS = 15
 REST_QUOTE_TTL = 5
 # Socket ticks are trusted only while some message arrived this recently
 SOCKET_SILENCE_LIMIT = 30
+# STOPCLOCK (16 Dec 2026): a tick older than this is not a price and is left out, so callers go to the public feeds.
+# Age counts in market time (nse_live.market_clock): after the close, the last minutes' tick is still the closing price.
+REST_MAX_AGE = 60              # or REST_QUOTE_TTL if longer. 60 s = what virtual_trading's quote cache already allows
+STREAM_MAX_AGE = 300           # stream alive but this stock quiet: after 5 minutes FYERS is asked to confirm the price
+DAILY_LIMIT_CODE = -360        # "You've reached the Standard plan limit of 5,000 requests/day"
+DAILY_LIMIT_RECHECK = 30 * 60  # used up: ask again after midnight IST, or at most this often (the reset time is a guess)
 # FYERS Standard plan allows 10 req/s; stay just under it
 MIN_REST_GAP = 0.12
 REST_BATCH = 50
@@ -114,7 +123,7 @@ def load_config() -> Optional[dict]:
                 cfg = dict(tomllib.load(f).get("fyers", {}))
         except (OSError, ValueError):
             cfg = {}
-    for key in ("client_id", "app_id", "secret_key", "redirect_uri", "pin"):
+    for key in ("client_id", "app_id", "secret_key", "redirect_uri", "pin", "totp_secret"):
         env = os.environ.get(f"FYERS_{key.upper()}")
         if env:
             cfg[key] = env
@@ -207,14 +216,21 @@ class _TokenStore:
 _token_store = _TokenStore()
 _refresh_lock = threading.Lock()
 _last_refresh_attempt: float = 0.0
+_refresh_disabled = False      # set once FYERS reports the refresh API is off (SEBI, code -16)
 
 
 def _refresh_access_token(cfg: dict) -> Optional[str]:
-    """Renew today's access token with the refresh token + PIN (if configured)."""
-    global _last_refresh_attempt
+    """Renew today's access token with the refresh token + PIN (if configured).
+
+    NOTE: FYERS disabled this API to comply with SEBI (error -16); the daily
+    ``fyers_daily_login`` (TOTP) is the real path now. This stays as a harmless
+    fallback, but once FYERS says it's off we stop calling it and log why, instead
+    of failing silently every few minutes.
+    """
+    global _last_refresh_attempt, _refresh_disabled
     pin = cfg.get("pin")
     rt = _token_store.refresh_token()
-    if not pin or not rt:
+    if _refresh_disabled or not pin or not rt:
         return None
     with _refresh_lock:
         if time.time() - _last_refresh_attempt < 300:  # don't hammer on failure
@@ -235,8 +251,14 @@ def _refresh_access_token(cfg: dict) -> Optional[str]:
             if body.get("s") == "ok" and body.get("access_token"):
                 _token_store.save(body["access_token"])
                 return body["access_token"]
-        except Exception:
-            pass
+            if body.get("code") == -16 or "disabled" in str(body.get("message", "")).lower():
+                _refresh_disabled = True
+                log.warning("FYERS refresh-token API disabled (%s); a fresh daily login is "
+                            "required (run fyers_daily_login).", body.get("message") or "code -16")
+            else:
+                log.warning("FYERS token refresh failed: %s", body.get("message") or body)
+        except Exception as exc:
+            log.warning("FYERS token refresh error: %s", exc)
     return None
 
 
@@ -563,11 +585,24 @@ _rest_lock = threading.Lock()
 _last_rest_call: float = 0.0
 _rest_failures = 0
 _rest_open_until: float = 0.0
+_limit_logged_on = ""          # the IST day the used-up daily limit was logged
 
 
 def _rest_breaker_reset():
     global _rest_failures, _rest_open_until
     _rest_failures, _rest_open_until = 0, 0.0
+
+
+def _daily_limit_hit():
+    """Stop asking FYERS until midnight IST (one check every 30 minutes); say so once a day."""
+    global _rest_open_until, _limit_logged_on
+    now = datetime.fromtimestamp(time.time(), IST)
+    midnight = IST.localize(datetime(now.year, now.month, now.day) + timedelta(days=1))
+    _rest_open_until = min(time.time() + DAILY_LIMIT_RECHECK, midnight.timestamp())
+    if _limit_logged_on != now.date().isoformat():
+        _limit_logged_on = now.date().isoformat()
+        log.error("ERROR: FYERS daily request limit is used up. Not asking again until midnight, except one check every "
+                  "%d minutes; prices come from the live stream (if any) and the public feeds.", DAILY_LIMIT_RECHECK // 60)
 
 
 def _rest_quotes(cfg: dict, token: str, fy_syms: List[str]):
@@ -576,6 +611,8 @@ def _rest_quotes(cfg: dict, token: str, fy_syms: List[str]):
     if not fy_syms or time.time() < _rest_open_until:
         return
     with _rest_lock:
+        if time.time() < _rest_open_until:       # refused while this call waited its turn
+            return
         gap = time.time() - _last_rest_call
         if gap < MIN_REST_GAP:
             time.sleep(MIN_REST_GAP - gap)
@@ -593,6 +630,9 @@ def _rest_quotes(cfg: dict, token: str, fy_syms: List[str]):
     if not isinstance(body, dict) or body.get("s") != "ok":
         if isinstance(body, dict) and body.get("code") in TOKEN_ERROR_CODES:
             _token_store.mark_rejected()
+        if isinstance(body, dict) and body.get("code") == DAILY_LIMIT_CODE and "day" in str(body.get("message")).lower():
+            _daily_limit_hit()
+            return
         _rest_failures += 1
         if _rest_failures >= 5:
             _rest_open_until = time.time() + 60
@@ -608,13 +648,20 @@ def _rest_quotes(cfg: dict, token: str, fy_syms: List[str]):
 # =====================================================================
 # Public API
 # =====================================================================
+def _is_price(fy_sym: str, tick: Optional[dict], now: float, clock: float) -> bool:
+    """Is this stored tick still a price? ``clock`` is ``now`` while the market trades, else its last close."""
+    quiet_ok = clock < now or _live_socket.is_streaming(fy_sym)
+    limit = STREAM_MAX_AGE if quiet_ok else max(REST_QUOTE_TTL, REST_MAX_AGE)
+    return tick is not None and clock - tick["ts"] <= limit
+
+
 def get_quotes(tickers: Iterable[str]) -> Dict[str, dict]:
     """Live quotes for Yahoo-format Indian tickers.
 
     Returns:
         {ticker: {'ltp': float, 'prev_close': float|None, 'chp': float|None,
-                  'fyers_symbol': str, 'via': 'socket'|'rest'}}
-        Tickers FYERS can't serve right now are simply left out.
+                  'ts': epoch it arrived, 'fyers_symbol': str, 'via': 'socket'|'rest'}}
+        Tickers FYERS can't serve right now are simply left out; so are prices that are too old.
     """
     if fyersModel is None:
         return {}
@@ -634,12 +681,14 @@ def get_quotes(tickers: Iterable[str]) -> Dict[str, dict]:
     _live_socket.ensure(cfg, token)
     _live_socket.want(mapping.values())
 
+    from nse_live import market_clock       # here, not at the top: nse_live imports this module
     now = time.time()
+    clock = market_clock(now)
     stale = []
     with _ticks_lock:
         for fy in set(mapping.values()):
             tick = _ticks.get(fy)
-            fresh = tick is not None and (
+            fresh = _is_price(fy, tick, now, clock) and (
                 _live_socket.is_streaming(fy) or now - tick["ts"] < REST_QUOTE_TTL
             )
             if not fresh:
@@ -651,7 +700,7 @@ def get_quotes(tickers: Iterable[str]) -> Dict[str, dict]:
     with _ticks_lock:
         for t, fy in mapping.items():
             tick = _ticks.get(fy)
-            if tick:
+            if _is_price(fy, tick, now, clock):
                 out[t] = {**tick, "fyers_symbol": fy}
     return out
 

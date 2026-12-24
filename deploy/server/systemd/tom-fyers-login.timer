@@ -1,0 +1,9 @@
+[Unit]
+Description=Timer: TOM FYERS daily login (TOTP), before the market session
+
+[Timer]
+OnCalendar=Mon..Fri 08:30 Asia/Kolkata
+Persistent=true
+
+[Install]
+WantedBy=timers.target

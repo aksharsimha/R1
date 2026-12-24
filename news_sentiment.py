@@ -13,15 +13,19 @@ Changes vs v1:
 import re
 import json
 import os
+import tempfile
+import threading
 from datetime import datetime
 
 import user_scope
 import yfinance as yf
 
+from news_sources import BRAND_NAMES, NewsSourceError, fetch_news, short_company_name
+
 # ── Optional Streamlit cache — graceful no-op when running outside Streamlit ──
 try:
     import streamlit as st
-    _cache = st.cache_data(ttl=900)  # headlines don't change minute to minute
+    _cache = st.cache_data(ttl=600)  # shorter than TOM's 15-min cycle, so every look reads fresh headlines
 except Exception:
     def _cache(fn):  # type: ignore[misc]
         return fn
@@ -237,6 +241,18 @@ def calculate_text_sentiment(text: str) -> float:
 # Connection Score
 # ──────────────────────────────────────────────────────────────────────────────
 
+def _company_name_for(ticker_symbol: str) -> str:
+    """'INFY.NS' -> 'Infosys' (via stock_search); falls back to the bare ticker."""
+    bare = ticker_symbol.replace(".NS", "").replace(".BO", "")
+    if bare.upper() in BRAND_NAMES:
+        return BRAND_NAMES[bare.upper()]
+    try:
+        import stock_search
+        return short_company_name(stock_search.get_company_name(bare)) or bare
+    except Exception:
+        return bare
+
+
 def _infer_sector_keywords(ticker_symbol: str) -> list:
     """
     Auto-infer sector keywords from the ticker symbol using the built-in map.
@@ -247,6 +263,40 @@ def _infer_sector_keywords(ticker_symbol: str) -> list:
         if key in base:
             return keywords
     return []
+
+
+# Words that appear in many company names and must never, on their own, tie a headline to a company.
+_GENERIC_NAME_WORDS = {
+    "industries", "industry", "limited", "ltd", "india", "indian", "company", "co", "corporation", "corp", "inc",
+    "enterprises", "enterprise", "holdings", "holding", "group", "international", "global", "services", "service",
+    "solutions", "technologies", "technology", "tech", "systems", "products", "product", "finance", "financial",
+    "bank", "the", "and", "of", "&", "investments", "investment", "capital", "ventures", "infra", "infrastructure",
+    "projects", "developers", "development", "power", "energy", "pharma", "pharmaceuticals", "chemicals", "motors",
+    "steel", "cement", "textiles", "foods", "consumer", "life", "insurance", "securities", "housing", "realty",
+    "national", "united", "general", "new", "first", "southern", "northern", "eastern", "western", "bharat",
+}
+
+
+def _names_company(text: str, stock_name: str, ticker_clean: str) -> bool:
+    """True if ``text`` (lower-case) names this company: its ticker as a whole word; its full name as a phrase
+    (legal suffixes dropped, e.g. "bank of india", "jk tyre industries"); or its distinctive name -- generic words
+    removed -- when that is clearly unique (2+ words, or one word of 6+ letters such as "balkrishna")."""
+    if not text:
+        return False
+    flat = " " + re.sub(r"[^a-z0-9]+", " ", text) + " "
+    def has(phrase):
+        return len(phrase) >= 3 and f" {phrase} " in flat
+    if ticker_clean and len(ticker_clean) >= 3 and has(ticker_clean):
+        return True
+    words = re.findall(r"[a-z0-9]+", (stock_name or "").lower())
+    while words and words[-1] in ("ltd", "limited", "inc", "corp", "corporation", "co", "company"):
+        words.pop()
+    if len(words) >= 2 and has(" ".join(words)):
+        return True
+    core = [w for w in words if w not in _GENERIC_NAME_WORDS]
+    if len(core) >= 2 and has(" ".join(core)):
+        return True
+    return len(core) == 1 and len(core[0]) >= 6 and has(core[0])
 
 
 def calculate_connection_score(
@@ -272,10 +322,10 @@ def calculate_connection_score(
 
     # Clean ticker to bare symbol (e.g. "TATASTEEL.NS" → "tatasteel")
     ticker_clean = ticker_symbol.lower().replace(".ns", "").replace(".bo", "").replace(".bse", "")
-    name_tokens = stock_name.lower().split()  # match any word in stock name
 
-    # +50 — title contains stock name or ticker
-    if ticker_clean in title_lower or any(tok in title_lower for tok in name_tokens if len(tok) > 3):
+    # +50 — title names THIS company (14 Dec 2026 fix: generic name words like "Industries", "India",
+    # "Finance" used to match other companies' headlines, e.g. "Balkrishna Industries" counted as JK Tyre news)
+    if _names_company(title_lower, stock_name, ticker_clean):
         score += 50
 
     # +25 — title contains a sector keyword
@@ -285,8 +335,8 @@ def calculate_connection_score(
             score += 25
             break  # only award once
 
-    # +15 — summary contains stock name or ticker
-    if ticker_clean in summary_lower or any(tok in summary_lower for tok in name_tokens if len(tok) > 3):
+    # +15 — summary names this company (same distinctive-name rule as the title)
+    if _names_company(summary_lower, stock_name, ticker_clean):
         score += 15
 
     # +10 — mentions Indian market context
@@ -310,27 +360,51 @@ def _connection_badge(score: int) -> str:
 # News Archive (persistent disk storage)
 # ──────────────────────────────────────────────────────────────────────────────
 
-def _load_archive() -> dict:
-    """Load news_archive.json from disk. Returns {} on missing/corrupt file."""
+class _ArchiveUnreadable(Exception):
+    """The archive file exists but can't be parsed; never overwrite it."""
+
+
+# News is fetched from several threads at once (the News tab's pool, TOM's 8-thread
+# snapshot fetch). Without this lock, two threads could read, append and write the
+# archive at the same moment and one would silently drop the other's articles.
+_ARCHIVE_LOCK = threading.Lock()
+
+
+def _load_archive(strict: bool = False) -> dict:
+    """Load news_archive.json from disk.
+
+    Missing file -> {}. Unreadable file -> {} for readers, but with ``strict=True``
+    (used before writing) it raises, so a damaged archive is never replaced by a
+    near-empty one. That is how 243 articles were lost on 3 Dec 2026.
+    """
     if not os.path.exists(NEWS_ARCHIVE_FILE):
         return {}
     with open(NEWS_ARCHIVE_FILE, "r", encoding="utf-8") as f:
         try:
-            return json.load(f)
-        except Exception:
+            data = json.load(f)
+        except Exception as exc:
+            if strict:
+                raise _ArchiveUnreadable(str(exc)) from exc
             return {}
+    return data if isinstance(data, dict) else {}
 
 
 def _save_archive(archive: dict) -> None:
     """
     Atomically persist the news archive to disk.
-    Writes to a .tmp file first, then os.replace() so the real file is never
-    left truncated if the process is interrupted mid-write.
+    Writes to a uniquely named temp file first (so concurrent writers can't
+    interleave into one shared .tmp), then os.replace() so the real file is
+    never left truncated if the process is interrupted mid-write.
     """
-    tmp = NEWS_ARCHIVE_FILE + ".tmp"
-    with open(tmp, "w", encoding="utf-8") as f:
-        json.dump(archive, f, indent=2, ensure_ascii=False)
-    os.replace(tmp, NEWS_ARCHIVE_FILE)
+    folder = os.path.dirname(NEWS_ARCHIVE_FILE) or "."
+    fd, tmp = tempfile.mkstemp(prefix=".news_archive_", suffix=".tmp", dir=folder)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(archive, f, indent=2, ensure_ascii=False)
+        os.replace(tmp, NEWS_ARCHIVE_FILE)
+    finally:
+        if os.path.exists(tmp):
+            os.remove(tmp)
 
 
 def get_archived_articles() -> dict:
@@ -346,30 +420,34 @@ def _append_to_archive(ticker_symbol: str, article_record: dict) -> None:
       - title + date[:10] when URL is blank (fallback — prevents Coal India
         'Basic Materials Roundup' type articles from duplicating every fetch)
     """
-    archive = _load_archive()
-    if ticker_symbol not in archive:
-        archive[ticker_symbol] = []
+    with _ARCHIVE_LOCK:                      # one read-modify-write at a time
+        try:
+            archive = _load_archive(strict=True)
+        except _ArchiveUnreadable:
+            return                           # never overwrite an archive we couldn't read
+        if ticker_symbol not in archive:
+            archive[ticker_symbol] = []
 
-    url = article_record.get("url", "").strip()
+        url = article_record.get("url", "").strip()
 
-    if url:
-        # Primary dedup: URL
-        existing_urls = {a.get("url", "").strip() for a in archive[ticker_symbol]}
-        if url in existing_urls:
-            return  # Already stored — skip
-    else:
-        # Fallback dedup: title + date (first 10 chars)
-        def _title_date_key(a):
-            return (a.get("title", "").strip(), str(a.get("date", ""))[:10])
+        if url:
+            # Primary dedup: URL
+            existing_urls = {a.get("url", "").strip() for a in archive[ticker_symbol]}
+            if url in existing_urls:
+                return  # Already stored — skip
+        else:
+            # Fallback dedup: title + date (first 10 chars)
+            def _title_date_key(a):
+                return (a.get("title", "").strip(), str(a.get("date", ""))[:10])
 
-        this_key = (article_record.get("title", "").strip(),
-                    str(article_record.get("date", ""))[:10])
-        existing_keys = {_title_date_key(a) for a in archive[ticker_symbol]}
-        if this_key in existing_keys:
-            return  # Same headline + same date — skip
+            this_key = (article_record.get("title", "").strip(),
+                        str(article_record.get("date", ""))[:10])
+            existing_keys = {_title_date_key(a) for a in archive[ticker_symbol]}
+            if this_key in existing_keys:
+                return  # Same headline + same date — skip
 
-    archive[ticker_symbol].append(article_record)
-    _save_archive(archive)
+        archive[ticker_symbol].append(article_record)
+        _save_archive(archive)
 
 
 # ──────────────────────────────────────────────────────────────────────────────
@@ -403,18 +481,21 @@ def get_asset_sentiment(
       articles      : list of article dicts
       error         : str (only present on failure)
     """
-    # Infer stock_name from ticker if not provided
+    # Infer stock_name from ticker if not provided: the real company name
+    # ("Infosys"), not the ticker ("INFY"), so news searches and scoring match.
     if not stock_name:
-        stock_name = ticker_symbol.replace(".NS", "").replace(".BO", "")
+        stock_name = _company_name_for(ticker_symbol)
 
     # Auto-infer sector keywords if not provided
     if sector_keywords is None:
         sector_keywords = _infer_sector_keywords(ticker_symbol)
 
     try:
-        ticker = yf.Ticker(ticker_symbol)
-        # yfinance can return None instead of [] on some tickers — guard against it
-        news_items = ticker.news or []
+        # Google News first for Indian tickers, Yahoo as backup (see news_sources.py)
+        try:
+            news_items, news_source = fetch_news(ticker_symbol, short_company_name(stock_name), limit)
+        except NewsSourceError as exc:
+            return {"score": 0.0, "status": "Error", "articles": [], "error": str(exc)}
 
         # ── ETF fallback: if 0 articles returned, try the fallback ticker ─────
         if not news_items:
@@ -423,12 +504,12 @@ def get_asset_sentiment(
                 try:
                     fallback_items = yf.Ticker(fallback_ticker).news or []
                     if fallback_items:
-                        news_items = fallback_items
+                        news_items, news_source = fallback_items, "Yahoo Finance"
                 except Exception:
                     pass  # fallback failed too — continue with empty list
 
         if not news_items:
-            return {"score": 0.0, "status": "Neutral", "articles": []}
+            return {"score": 0.0, "status": "Neutral", "articles": [], "source": news_source}
 
         articles = []
         total_score = 0.0
@@ -537,6 +618,7 @@ def get_asset_sentiment(
             "score":    avg_score,
             "status":   overall,
             "articles": articles,
+            "source":   news_source,
         }
 
     except Exception as e:

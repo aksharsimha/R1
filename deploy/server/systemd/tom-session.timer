@@ -1,0 +1,9 @@
+[Unit]
+Description=Timer: TOM trading session
+
+[Timer]
+OnCalendar=Mon..Fri 09:14 Asia/Kolkata
+Persistent=true
+
+[Install]
+WantedBy=timers.target

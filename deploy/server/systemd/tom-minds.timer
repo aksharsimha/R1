@@ -1,0 +1,10 @@
+[Unit]
+Description=Timer: TOM morning Minds
+
+[Timer]
+OnCalendar=Mon..Fri 08:50 Asia/Kolkata
+OnCalendar=Mon..Fri 13:00 Asia/Kolkata
+Persistent=true
+
+[Install]
+WantedBy=timers.target

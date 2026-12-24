@@ -374,12 +374,12 @@ if _workspace == "professional":
     _sidebar_title = "Workspace"
     _default_page = edu_db.get_last_portfolio_section()
 else:
-    _valid_pages = ["Learning Path", "Library", "Virtual Trading", "Global Markets", "Leaderboard", "Badges", "Tax Detective", "MICHAEL", "Shop", "Settings"]
+    _valid_pages = ["Learning Path", "Library", "Virtual Trading", "Global Markets", "Leaderboard", "Badges", "Tax Detective", "MICHAEL", "TOM", "Shop", "Settings"]
     _page_labels = {
         "Learning Path": "🚀  Learning Path", "Library": "📚  Knowledge Library",
         "Virtual Trading": "📈  Virtual Trading", "Global Markets": "🌎  Global Markets", "Leaderboard": "🏆  Leaderboard",
         "Badges": "🎖️  Badges", "Tax Detective": "🕵️  Tax Detective",
-        "MICHAEL": "⚡  MICHAEL", "Shop": "🛒  Shop", "Settings": "⚙  Settings",
+        "MICHAEL": "⚡  MICHAEL", "TOM": "🤖  TOM", "Shop": "🛒  Shop", "Settings": "⚙  Settings",
     }
     _sidebar_title = "Games & Education"
     _default_page = edu_db.get_last_education_section()
@@ -545,6 +545,11 @@ if section == "Tax Detective":
 if section == "Virtual Trading":
     import quest_app.tabs.virtual_trading as virtual_trading
     virtual_trading.render(_user_info, _user_data_dir)
+    st.stop()
+
+if section == "TOM":
+    import quest_app.tabs.tom as tb
+    tb.render(_user_info)
     st.stop()
 
 if section == "Global Markets":
